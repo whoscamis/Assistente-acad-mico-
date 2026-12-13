@@ -1,0 +1,33 @@
+name: Preparacao Academica 06h BRT
+permissions:
+  contents: write
+
+jobs:
+  gerar-pdf-matinal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias PDF e IA
+        run: |
+          sudo apt-get update && sudo apt-get install -y weasyprint
+          pip install google-genai weasyprint markdown
+
+      - name: Executar gerador de preparacao
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/gerar_preparacao.py
+
+      - name: Publicar PDF no GitHub Pages
+        run: |
+          git config user.name "Assistente Academico Bot"
+          git config user.email "bot@ufabc.edu.br"
+          git add pdfs/ dados_academicos.json
+          git commit -m "chore: preparacao diaria $(date +%Y-%m-%d)" || exit 0
+          git push

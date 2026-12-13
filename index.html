@@ -1,0 +1,2267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#f472b6" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Assistente Acadêmico UFABC — Leitor PDF + IA & Base de Conhecimento</title>
+
+  <!-- Google Fonts: Inter + Merriweather + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Merriweather:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Merriweather', 'serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- PDF.js (Leitura nativa de arquivos PDF no navegador do tablet) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+
+  <!-- Estilos específicos para Impressão / Geração de PDF Editorial Limpo -->
+  <style>
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #pdf-print-container, #pdf-print-container * {
+        visibility: visible !important;
+      }
+      #pdf-print-container {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 16mm 18mm !important;
+        background: #ffffff !important;
+        color: #1e293b !important;
+        box-shadow: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .page-break-before {
+        page-break-before: always;
+      }
+      .avoid-break {
+        break-inside: avoid;
+      }
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(244, 114, 182, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+
+<body class="bg-[#FFF5F8] text-[#1E293B] dark:bg-[#121417] dark:text-[#F8FAFC] font-sans antialiased selection:bg-pink-400 selection:text-white transition-colors duration-200">
+
+  <!-- Toast / Notificação Flutuante (Substitui alert()) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm pointer-events-none no-print"></div>
+
+  <div class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Sidebar Lateral (Desktop / Tablet Paisagem) -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-white dark:bg-[#1A1D23] border-r border-pink-200 dark:border-[#2D323B] z-30 no-print">
+      <div class="p-6 border-b border-pink-200 dark:border-[#2D323B] flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-300 to-pink-400 text-white flex items-center justify-center font-bold text-lg shadow-sm shadow-pink-400/20">
+          <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-base tracking-tight leading-tight text-[#1E293B] dark:text-white">Assistente UFABC</h1>
+          <p class="text-xs text-[#475569] dark:text-slate-400">PDF + IA • Base Acadêmica</p>
+        </div>
+      </div>
+
+      <nav class="flex-1 px-4 py-5 space-y-1.5 overflow-y-auto" id="desktop-nav">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+          <i data-lucide="sun" class="w-5 h-5"></i>
+          <span>Hoje & Preparação PDF</span>
+        </button>
+        <button onclick="switchTab('disciplinas')" data-tab="disciplinas" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+          <span>Matérias & Upload PDF</span>
+        </button>
+        <button onclick="switchTab('memoria')" data-tab="memoria" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+          <i data-lucide="history" class="w-5 h-5"></i>
+          <span>Memória Acadêmica</span>
+        </button>
+        <button onclick="switchTab('desempenho')" data-tab="desempenho" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+          <i data-lucide="calculator" class="w-5 h-5"></i>
+          <span>Notas & Simulador</span>
+        </button>
+        <button onclick="switchTab('biblioteca')" data-tab="biblioteca" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+          <i data-lucide="library" class="w-5 h-5"></i>
+          <span>Acervo Interdisciplinar</span>
+        </button>
+        <button onclick="switchTab('automacao')" data-tab="automacao" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+          <i data-lucide="cpu" class="w-5 h-5"></i>
+          <span>Automação 06h BRT</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-pink-200 dark:border-[#2D323B] space-y-3">
+        <div class="bg-[#FFF0F5] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] rounded-xl p-3">
+          <div class="flex items-center justify-between text-xs font-semibold text-pink-600 dark:text-pink-300">
+            <span class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-pink-400 animate-pulse"></span>
+              Leitor PDF + OCR Ativo
+            </span>
+            <span>Seg–Sex</span>
+          </div>
+          <p class="text-[11px] text-[#475569] dark:text-slate-400 mt-1">
+            Suba PDFs digitais ou escaneados na aba Matérias.
+          </p>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="toggleTheme()" class="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#FFF0F5] dark:bg-[#121417] hover:bg-pink-100 dark:hover:bg-[#242933] text-[#1E293B] dark:text-pink-200 text-xs font-medium transition">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden text-pink-500"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:inline text-pink-300"></i>
+            <span id="theme-label">Modo Escuro</span>
+          </button>
+          <button onclick="exportBackupJSON()" title="Exportar dados_academicos.json" class="p-2.5 rounded-xl bg-[#FFF0F5] dark:bg-[#121417] hover:bg-pink-100 dark:hover:bg-[#242933] text-pink-600 dark:text-pink-300 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Cabeçalho Superior Mobile / Tablet Retrato -->
+    <header class="lg:hidden sticky top-0 z-30 bg-white/95 dark:bg-[#1A1D23]/95 backdrop-blur-md border-b border-pink-200 dark:border-[#2D323B] px-4 py-3 flex items-center justify-between no-print">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-pink-300 to-pink-400 text-white flex items-center justify-center shadow-sm shadow-pink-400/20">
+          <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-sm leading-tight text-[#1E293B] dark:text-white">Assistente UFABC</h1>
+          <p class="text-[11px] text-[#475569] dark:text-slate-400">Leitor PDF + IA • 06h BRT</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="exportBackupJSON()" class="p-2.5 rounded-xl bg-[#FFF0F5] dark:bg-[#121417] text-pink-600 dark:text-pink-300" title="Exportar Base JSON">
+          <i data-lucide="download" class="w-4 h-4"></i>
+        </button>
+        <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-[#FFF0F5] dark:bg-[#121417] text-pink-600 dark:text-pink-300" title="Alternar Tema">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:inline"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Área de Conteúdo Principal -->
+    <main class="flex-1 lg:pl-72 pb-24 lg:pb-10">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+
+        <!-- ========================================================= -->
+        <!-- ABA 1: DASHBOARD INICIAL ("HOJE & PREPARAÇÃO PDF")        -->
+        <!-- ========================================================= -->
+        <section id="tab-dashboard" class="tab-section space-y-6">
+          <div class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] p-5 sm:p-6 shadow-sm shadow-pink-200/30">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-100 dark:bg-[#242933] text-pink-600 dark:text-pink-300 text-xs font-semibold mb-2">
+                  <i data-lucide="clock" class="w-3.5 h-3.5 text-pink-500 dark:text-pink-300"></i>
+                  <span id="current-date-badge">Carregando data...</span>
+                </div>
+                <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#1E293B] dark:text-white">Preparação Acadêmica do Dia</h2>
+                <p class="text-sm text-[#475569] dark:text-slate-400 mt-1">
+                  Dossiê aprofundado gerado a partir dos PDFs e da memória acadêmica cadastrada.
+                </p>
+              </div>
+
+              <!-- Seletor de Dia da Semana -->
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex bg-[#FFF0F5] dark:bg-[#121417] p-1 rounded-xl border border-pink-200 dark:border-[#2D323B]" id="weekday-selector">
+                  <button onclick="selectDay('Segunda')" data-day="Segunda" class="day-pill px-3 py-2 rounded-lg text-xs font-semibold transition">Seg</button>
+                  <button onclick="selectDay('Terça')" data-day="Terça" class="day-pill px-3 py-2 rounded-lg text-xs font-semibold transition">Ter</button>
+                  <button onclick="selectDay('Quarta')" data-day="Quarta" class="day-pill px-3 py-2 rounded-lg text-xs font-semibold transition">Qua</button>
+                  <button onclick="selectDay('Quinta')" data-day="Quinta" class="day-pill px-3 py-2 rounded-lg text-xs font-semibold transition">Qui</button>
+                  <button onclick="selectDay('Sexta')" data-day="Sexta" class="day-pill px-3 py-2 rounded-lg text-xs font-semibold transition">Sex</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cards das Aulas do Dia Selecionado -->
+            <div id="today-classes-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6"></div>
+
+            <!-- Barra de Ações do Dossiê PDF -->
+            <div class="mt-6 pt-5 border-t border-pink-100 dark:border-[#2D323B] flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button onclick="generateDailyPrep(false)" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-sm font-semibold shadow-sm shadow-pink-400/25 transition active:scale-[0.99]">
+                  <i data-lucide="file-text" class="w-4 h-4"></i>
+                  <span>Compilar Dossiê Completo do Dia</span>
+                </button>
+                <button onclick="generateDailyPrep(true)" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-sm font-semibold shadow-sm shadow-pink-500/25 transition active:scale-[0.99]">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                  <span>Gerar com IA (Gemini API)</span>
+                </button>
+              </div>
+
+              <button onclick="printPDF()" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#FFF0F5] dark:bg-[#121417] border border-pink-300 dark:border-[#2D323B] text-pink-600 dark:text-pink-300 hover:bg-pink-100 dark:hover:bg-[#242933] text-sm font-semibold transition">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                <span>Exportar / Salvar PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Visualizador Editorial do Documento PDF do Dia -->
+          <div id="pdf-preview-wrapper" class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] shadow-sm shadow-pink-200/30 overflow-hidden">
+            <div class="px-6 py-4 bg-[#FFF0F5] dark:bg-[#121417] border-b border-pink-200 dark:border-[#2D323B] flex items-center justify-between no-print">
+              <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-pink-600 dark:text-pink-300">
+                <i data-lucide="book-marked" class="w-4 h-4 text-pink-500 dark:text-pink-300"></i>
+                <span>Pré-visualização Editorial do PDF Diário</span>
+              </div>
+              <span id="pdf-word-count" class="text-xs font-mono text-[#475569] dark:text-slate-400">0 palavras • Diagramação A4</span>
+            </div>
+
+            <!-- Container que será impresso como PDF -->
+            <article id="pdf-print-container" class="p-6 sm:p-10 lg:p-12 max-w-4xl mx-auto text-[#1E293B] dark:text-[#F8FAFC]"></article>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA 2: DISCIPLINAS, UPLOAD DE PLANO PDF & TEXTOS PDF      -->
+        <!-- ========================================================= -->
+        <section id="tab-disciplinas" class="tab-section hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold tracking-tight">Disciplinas & Upload de PDFs</h2>
+              <p class="text-sm text-[#475569] dark:text-slate-400">
+                Suba o PDF do Plano de Ensino ou dos textos dos autores — o sistema lê (inclusive PDFs escaneados via OCR) e preenche os campos.
+              </p>
+            </div>
+            <button onclick="openCourseModal()" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-sm font-semibold shadow-sm shadow-pink-400/25 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Nova Disciplina (Importar PDF)</span>
+            </button>
+          </div>
+
+          <div id="courses-list" class="space-y-6"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA 3: MEMÓRIA ACADÊMICA (ANDAMENTO REAL VS. PREVISTO)    -->
+        <!-- ========================================================= -->
+        <section id="tab-memoria" class="tab-section hidden space-y-6">
+          <div>
+            <h2 class="text-2xl font-bold tracking-tight">Memória Acadêmica & Diário de Classe</h2>
+            <p class="text-sm text-[#475569] dark:text-slate-400">
+              Registre o que ocorreu efetivamente em sala. O sistema ajusta as preparações matinais com base no ponto real em que o professor parou.
+            </p>
+          </div>
+
+          <div class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] p-5 sm:p-6 shadow-sm shadow-pink-200/30">
+            <h3 class="font-bold text-base mb-4 flex items-center gap-2">
+              <i data-lucide="pen-tool" class="w-4 h-4 text-pink-500 dark:text-pink-300"></i>
+              <span>Registrar Aula Ministrada</span>
+            </h3>
+            <form id="memory-form" onsubmit="saveMemoryLog(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Disciplina</label>
+                <select id="mem-course-id" class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Data da Aula</label>
+                <input type="date" id="mem-date" class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Conteúdo Efetivamente Ministrado & Textos Discutidos</label>
+                <textarea id="mem-content" rows="2" placeholder="Ex: Discussão sobre o Cap. 3 de Keynes (Princípio da Demanda Efetiva)..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Ponto exato em que o professor parou</label>
+                <input type="text" id="mem-stopped-at" placeholder="Ex: Página 48 — faltou concluir a curva de oferta agregada." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Conteúdos Pendentes / Dúvidas para Próxima Aula</label>
+                <input type="text" id="mem-pending" placeholder="Ex: Revisar conceito de eficiência marginal do capital." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+              </div>
+              <div class="md:col-span-2 flex justify-end">
+                <button type="submit" class="px-5 py-3 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-sm font-semibold shadow-sm shadow-pink-400/25 transition">
+                  Salvar na Memória Acadêmica
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div id="memory-timeline" class="space-y-4"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA 4: DESEMPENHO ACADÊMICO & SIMULADOR DE CONCEITOS       -->
+        <!-- ========================================================= -->
+        <section id="tab-desempenho" class="tab-section hidden space-y-6">
+          <div>
+            <h2 class="text-2xl font-bold tracking-tight">Desempenho, Fórmulas & Simulador UFABC</h2>
+            <p class="text-sm text-[#475569] dark:text-slate-400">
+              Cadastre avaliações, personalize a fórmula de média ponderada de cada disciplina e simule a nota necessária para atingir Conceito A ou B.
+            </p>
+          </div>
+
+          <div id="grades-container" class="space-y-6"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA 5: BIBLIOTECA ACADÊMICA PERMANENTE & INTERDISCIPLINAR -->
+        <!-- ========================================================= -->
+        <section id="tab-biblioteca" class="tab-section hidden space-y-6">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold tracking-tight">Biblioteca Acadêmica Permanente</h2>
+              <p class="text-sm text-[#475569] dark:text-slate-400">
+                Repositório acumulado de todos os quadrimestres com detecção automática de autores e conceitos transversais.
+              </p>
+            </div>
+            <div class="relative w-full md:w-80">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-3.5 text-pink-400"></i>
+              <input type="text" id="library-search" oninput="renderLibrary()" placeholder="Buscar autor, conceito, tese ou matéria..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-[#1A1D23] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+            </div>
+          </div>
+
+          <div id="interdisciplinary-links" class="bg-[#FFF0F5] dark:bg-[#1A1D23] border border-pink-200 dark:border-[#2D323B] rounded-2xl p-5"></div>
+          <div id="library-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ABA 6: AUTOMAÇÃO REAL 06:00 BRT (ARQUITETURA GRATUITA)     -->
+        <!-- ========================================================= -->
+        <section id="tab-automacao" class="tab-section hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold tracking-tight">Automação Diária às 06:00 BRT (Custo R$ 0,00)</h2>
+              <p class="text-sm text-[#475569] dark:text-slate-400">
+                Configure sua chave Gemini para ler PDFs (incluindo OCR de escaneados) e exporte sua base JSON para o GitHub Actions.
+              </p>
+            </div>
+            <button onclick="exportBackupJSON()" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-sm font-semibold shadow-sm shadow-pink-500/25 transition shrink-0">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Exportar Base (dados_academicos.json)</span>
+            </button>
+          </div>
+
+          <!-- Configuração de API Key Local -->
+          <div class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] p-5 sm:p-6 shadow-sm shadow-pink-200/30 space-y-4">
+            <div>
+              <h3 class="font-bold text-base flex items-center gap-2">
+                <i data-lucide="key" class="w-4 h-4 text-pink-500 dark:text-pink-300"></i>
+                <span>Chave de API do Google AI Studio (Leitura Automática de PDFs + OCR + IA)</span>
+              </h3>
+              <p class="text-xs text-[#475569] dark:text-slate-400 mt-1">
+                Armazenada exclusivamente no <code class="font-mono text-pink-600 dark:text-pink-300">localStorage</code> do seu tablet. Use uma chave gratuita <code class="font-mono text-pink-600 dark:text-pink-300">AIzaSy...</code> criada em <a href="https://aistudio.google.com" target="_blank" class="underline text-pink-600 dark:text-pink-300">aistudio.google.com</a>. Modelo ativo: <code class="font-mono text-pink-600 dark:text-pink-300">models/gemini-3.5-flash-lite</code>.
+              </p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input type="password" id="gemini-api-key" placeholder="Cole sua chave AIzaSy... (Google AI Studio)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm font-mono focus:border-pink-400 focus:outline-none" />
+              <button onclick="saveApiKey()" class="px-5 py-2.5 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-sm font-semibold shadow-sm shadow-pink-400/25 transition">
+                Salvar Chave Local
+              </button>
+            </div>
+          </div>
+
+          <!-- Comparativo Transparente de Custos & Limites -->
+          <div class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] p-5 sm:p-6 shadow-sm shadow-pink-200/30 space-y-4">
+            <h3 class="font-bold text-base">Transparência Técnica: Custos Reais & Limites dos Planos Gratuitos</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm border-collapse">
+                <thead>
+                  <tr class="border-b border-pink-200 dark:border-[#2D323B] text-[#475569] dark:text-slate-400">
+                    <th class="py-2.5 pr-4">Componente</th>
+                    <th class="py-2.5 pr-4">Serviço Gratuito</th>
+                    <th class="py-2.5 pr-4">Custo</th>
+                    <th class="py-2.5">Limites Reais & Observações</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-pink-100 dark:divide-[#2D323B]">
+                  <tr>
+                    <td class="py-3 pr-4 font-semibold">Leitura de PDFs & OCR</td>
+                    <td class="py-3 pr-4">PDF.js + Gemini 3.5 Flash Lite</td>
+                    <td class="py-3 pr-4 text-pink-500 dark:text-pink-300 font-bold">R$ 0,00</td>
+                    <td class="py-3 text-[#475569] dark:text-slate-300">Extrai texto por página e, se o PDF for escaneado/sem texto, envia o arquivo em base64 para OCR multimodal.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 pr-4 font-semibold">Hospedagem & Link Fixo</td>
+                    <td class="py-3 pr-4">GitHub Pages</td>
+                    <td class="py-3 pr-4 text-pink-500 dark:text-pink-300 font-bold">R$ 0,00</td>
+                    <td class="py-3 text-[#475569] dark:text-slate-300">1 GB de repositório, HTTPS automático e link permanente durante toda a graduação.</td>
+                  </tr>
+                  <tr>
+                    <td class="py-3 pr-4 font-semibold">Agendador 06h BRT</td>
+                    <td class="py-3 pr-4">GitHub Actions (Cron)</td>
+                    <td class="py-3 pr-4 text-pink-500 dark:text-pink-300 font-bold">R$ 0,00</td>
+                    <td class="py-3 text-[#475569] dark:text-slate-300">Cron <code class="font-mono text-pink-600 dark:text-pink-300">0 9 * * 1-5</code> (09:00 UTC = 06:00 BRT). Suba <code class="font-mono text-pink-600 dark:text-pink-300">dados_academicos.json</code> no repositório.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Arquivos Prontos para Copiar no Repositório GitHub -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-[#1A1D23] text-slate-100 rounded-2xl border border-[#2D323B] overflow-hidden flex flex-col">
+              <div class="px-4 py-3 bg-[#121417] flex items-center justify-between border-b border-[#2D323B]">
+                <span class="text-xs font-mono text-pink-300">.github/workflows/preparacao_diaria.yml</span>
+                <button onclick="copyCodeBlock('code-yaml')" class="px-3 py-1.5 rounded-lg bg-[#242933] hover:bg-pink-500 text-xs font-medium flex items-center gap-1.5 text-slate-100 transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar
+                </button>
+              </div>
+              <pre id="code-yaml" class="p-4 text-xs font-mono overflow-x-auto leading-relaxed text-slate-200">name: Preparacao Academica 06h BRT
+on:
+  schedule:
+    - cron: '0 9 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  gerar-pdf-matinal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias PDF e IA
+        run: |
+          sudo apt-get update && sudo apt-get install -y weasyprint
+          pip install google-genai weasyprint markdown
+
+      - name: Executar gerador de preparacao
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/gerar_preparacao.py
+
+      - name: Publicar PDF no GitHub Pages
+        run: |
+          git config user.name "Assistente Academico Bot"
+          git config user.email "bot@ufabc.edu.br"
+          git add pdfs/
+          git commit -m "chore: preparacao diaria $(date +%Y-%m-%d)" || exit 0
+          git push</pre>
+            </div>
+
+            <div class="bg-[#1A1D23] text-slate-100 rounded-2xl border border-[#2D323B] overflow-hidden flex flex-col">
+              <div class="px-4 py-3 bg-[#121417] flex items-center justify-between border-b border-[#2D323B]">
+                <span class="text-xs font-mono text-pink-300">scripts/gerar_preparacao.py</span>
+                <button onclick="copyCodeBlock('code-python')" class="px-3 py-1.5 rounded-lg bg-[#242933] hover:bg-pink-500 text-xs font-medium flex items-center gap-1.5 text-slate-100 transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar
+                </button>
+              </div>
+              <pre id="code-python" class="p-4 text-xs font-mono overflow-x-auto leading-relaxed text-slate-200">import os, json, datetime
+import markdown
+from weasyprint import HTML
+from google import genai
+
+brt = datetime.timezone(datetime.timedelta(hours=-3))
+hoje = datetime.datetime.now(brt)
+dias = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
+dia_semana = dias[hoje.weekday()]
+
+if not os.path.exists("dados_academicos.json"):
+    print("Arquivo dados_academicos.json nao encontrado.")
+    exit(0)
+
+with open("dados_academicos.json", "r", encoding="utf-8") as f:
+    db = json.load(f)
+
+aulas_hoje = [d for d in db.get("disciplinas", []) if dia_semana in d.get("dias", [])]
+if not aulas_hoje:
+    print(f"Sem aulas cadastradas para {dia_semana}.")
+    exit(0)
+
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+
+prompt = f"""
+Gere o dossiê diário de preparação de aula para {dia_semana}, {hoje.strftime('%d/%m/%Y')}.
+Título principal: Suas Aulas de hoje.
+Não invente citações ou páginas; use apenas citações verificáveis dos textos fornecidos.
+Para cada disciplina, organize nas 5 seções (sem letras A, B, C, D, E na frente):
+- Revisão do Conteúdo Anterior & Andamento Real
+- Introdução ao Conteúdo de Hoje
+- Análise Aprofundada dos Textos & Citações Verificáveis
+- Dúvidas, Limitações Teóricas e Pontos de Discussão
+- Objetivos de Aprendizagem (Metas ao Final da Aula)
+
+Dados:
+{json.dumps(aulas_hoje, ensure_ascii=False)}
+"""
+
+try:
+    resp = client.models.generate_content(model="models/gemini-3.5-flash-lite", contents=prompt)
+except Exception:
+    resp = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
+
+html_body = markdown.markdown(resp.text)
+html_completo = f"&lt;html&gt;&lt;body style='font-family:Georgia,serif;line-height:1.6'&gt;&lt;h1&gt;Suas Aulas de hoje&lt;/h1&gt;{html_body}&lt;/body&gt;&lt;/html&gt;"
+
+os.makedirs("pdfs", exist_ok=True)
+arquivo_pdf = f"pdfs/preparacao_{hoje.strftime('%Y-%m-%d')}.pdf"
+HTML(string=html_completo).write_pdf(arquivo_pdf)
+print("PDF gerado:", arquivo_pdf)</pre>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Barra de Navegação Inferior (Tablet Retrato & Mobile) -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white/95 dark:bg-[#1A1D23]/95 backdrop-blur-md border-t border-pink-200 dark:border-[#2D323B] z-30 px-1 py-1.5 flex justify-around no-print">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-medium">
+        <i data-lucide="sun" class="w-5 h-5 mb-0.5"></i>
+        <span>Hoje</span>
+      </button>
+      <button onclick="switchTab('disciplinas')" data-tab="disciplinas" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-medium">
+        <i data-lucide="book-open" class="w-5 h-5 mb-0.5"></i>
+        <span>Matérias</span>
+      </button>
+      <button onclick="switchTab('memoria')" data-tab="memoria" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-medium">
+        <i data-lucide="history" class="w-5 h-5 mb-0.5"></i>
+        <span>Memória</span>
+      </button>
+      <button onclick="switchTab('desempenho')" data-tab="desempenho" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-medium">
+        <i data-lucide="calculator" class="w-5 h-5 mb-0.5"></i>
+        <span>Notas</span>
+      </button>
+      <button onclick="switchTab('biblioteca')" data-tab="biblioteca" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-medium">
+        <i data-lucide="library" class="w-5 h-5 mb-0.5"></i>
+        <span>Acervo</span>
+      </button>
+      <button onclick="switchTab('automacao')" data-tab="automacao" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-medium">
+        <i data-lucide="cpu" class="w-5 h-5 mb-0.5"></i>
+        <span>06h BRT</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: CADASTRAR / EDITAR DISCIPLINA (COM UPLOAD DE PLANO EM PDF)   -->
+  <!-- ===================================================================== -->
+  <div id="course-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-print">
+    <div class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] max-w-2xl w-full p-6 shadow-xl my-8 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-pink-100 dark:border-[#2D323B]">
+        <h3 id="course-modal-title" class="text-lg font-bold">Cadastrar Nova Disciplina</h3>
+        <button onclick="closeCourseModal()" class="p-2 rounded-xl hover:bg-[#FFF0F5] dark:hover:bg-[#242933] text-pink-500 dark:text-pink-300">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- ZONA DE UPLOAD AUTOMÁTICO DO PLANO DE ENSINO EM PDF -->
+      <div class="mt-4 p-4 rounded-2xl border-2 border-dashed border-pink-300 dark:border-pink-400/40 bg-[#FFF5F8] dark:bg-[#121417] space-y-2.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-bold text-pink-600 dark:text-pink-300 flex items-center gap-1.5">
+              <i data-lucide="file-up" class="w-4 h-4"></i>
+              <span>Importar Plano de Ensino em PDF (Preenchimento Automático)</span>
+            </p>
+            <p class="text-xs text-[#475569] dark:text-slate-400">
+              Selecione o PDF do plano de ensino: o sistema lê as páginas (ou usa OCR se for escaneado) e preenche os campos.
+            </p>
+          </div>
+          <label class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-semibold cursor-pointer shadow-sm shadow-pink-500/20 shrink-0 transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Anexar PDF do Plano</span>
+            <input type="file" id="c-pdf-upload" accept=".pdf,application/pdf" onchange="handleSyllabusPDFUpload(event)" class="hidden" />
+          </label>
+        </div>
+        <div id="c-pdf-status" class="hidden text-xs font-medium text-pink-600 dark:text-pink-300 bg-white dark:bg-[#1A1D23] px-3 py-2 rounded-xl border border-pink-200 dark:border-[#2D323B] flex items-center gap-2">
+          <span class="w-3.5 h-3.5 border-2 border-pink-500 border-t-transparent rounded-full animate-spin shrink-0"></span>
+          <span id="c-pdf-status-text">Lendo PDF...</span>
+        </div>
+      </div>
+
+      <form id="course-form" onsubmit="saveCourse(event)" class="space-y-4 mt-4">
+        <input type="hidden" id="c-id" />
+        <input type="hidden" id="c-suggested-evals" />
+        <input type="hidden" id="c-suggested-formula" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Nome da Disciplina</label>
+            <input type="text" id="c-name" placeholder="Ex: Macroeconomia Pós-Keynesiana" class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Professor(a)</label>
+            <input type="text" id="c-prof" placeholder="Ex: Prof. Dr. Ricardo Carneiro" class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Dias da Semana</label>
+            <div class="flex flex-wrap gap-2 pt-1" id="c-days-checkboxes">
+              <label class="inline-flex items-center gap-1.5 text-xs bg-[#FFF0F5] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] px-3 py-2 rounded-lg cursor-pointer">
+                <input type="checkbox" value="Segunda" class="rounded text-pink-500 focus:ring-pink-400" /> Seg
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-xs bg-[#FFF0F5] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] px-3 py-2 rounded-lg cursor-pointer">
+                <input type="checkbox" value="Terça" class="rounded text-pink-500 focus:ring-pink-400" /> Ter
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-xs bg-[#FFF0F5] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] px-3 py-2 rounded-lg cursor-pointer">
+                <input type="checkbox" value="Quarta" class="rounded text-pink-500 focus:ring-pink-400" /> Qua
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-xs bg-[#FFF0F5] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] px-3 py-2 rounded-lg cursor-pointer">
+                <input type="checkbox" value="Quinta" class="rounded text-pink-500 focus:ring-pink-400" /> Qui
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-xs bg-[#FFF0F5] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] px-3 py-2 rounded-lg cursor-pointer">
+                <input type="checkbox" value="Sexta" class="rounded text-pink-500 focus:ring-pink-400" /> Sex
+              </label>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Horário & Sala (SBC / SA)</label>
+            <input type="text" id="c-schedule" placeholder="Ex: 19:00 - 21:00 • Bloco A - Sala S-204" class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Plano de Ensino & Ementa</label>
+          <textarea id="c-syllabus" rows="2" placeholder="Objetivos gerais e ementa da disciplina..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Cronograma Previsto (Tópico por aula/semana)</label>
+          <textarea id="c-cronograma" rows="3" placeholder="Aula 01: Introdução...&#10;Aula 02: Demanda Efetiva..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Bibliografia Obrigatória</label>
+            <textarea id="c-bib-req" rows="2" placeholder="KEYNES, J. M. A Teoria Geral..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Bibliografia Complementar</label>
+            <textarea id="c-bib-comp" rows="2" placeholder="MINSKY, H. Stabilizing an Unstable Economy..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none"></textarea>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-pink-100 dark:border-[#2D323B]">
+          <button type="button" onclick="closeCourseModal()" class="px-4 py-2.5 rounded-xl bg-[#FFF0F5] dark:bg-[#121417] text-[#1E293B] dark:text-pink-200 text-sm font-medium">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-sm font-semibold">Salvar Disciplina</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: ADICIONAR TEXTO / ARTIGO EM PDF COM EXTRAÇÃO AUTOMÁTICA      -->
+  <!-- ===================================================================== -->
+  <div id="text-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-print">
+    <div class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] max-w-2xl w-full p-6 shadow-xl my-8 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-4 border-b border-pink-100 dark:border-[#2D323B]">
+        <h3 class="text-lg font-bold">Adicionar Texto / Material à Base da Disciplina</h3>
+        <button onclick="closeTextModal()" class="p-2 rounded-xl hover:bg-[#FFF0F5] dark:hover:bg-[#242933] text-pink-500 dark:text-pink-300">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- ZONA DE UPLOAD AUTOMÁTICO DO TEXTO/ARTIGO EM PDF -->
+      <div class="mt-4 p-4 rounded-2xl border-2 border-dashed border-pink-300 dark:border-pink-400/40 bg-[#FFF5F8] dark:bg-[#121417] space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-bold text-pink-600 dark:text-pink-300 flex items-center gap-1.5">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              <span>Anexar PDF do Texto, Artigo ou Capítulo</span>
+            </p>
+            <p class="text-xs text-[#475569] dark:text-slate-400">
+              Extrai páginas com <code class="font-mono text-pink-600 dark:text-pink-300">[PÁGINA X]</code> e, se for PDF escaneado/imagem, usa OCR automático via Gemini.
+            </p>
+          </div>
+          <label class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-semibold cursor-pointer shadow-sm shadow-pink-500/20 shrink-0 transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Selecionar PDF</span>
+            <input type="file" id="t-pdf-upload" accept=".pdf,application/pdf" onchange="handleTextPDFUpload(event)" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Campo rápido para chave API caso o usuário ainda não tenha salvado -->
+        <div id="modal-api-key-box" class="hidden pt-2 border-t border-pink-200/70 dark:border-[#2D323B] flex flex-col sm:flex-row gap-2">
+          <input type="password" id="modal-gemini-key" placeholder="Cole sua chave AIzaSy... aqui para ativar o preenchimento automático e OCR" class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#1A1D23] border border-pink-200 dark:border-[#2D323B] text-xs font-mono focus:border-pink-400 focus:outline-none" />
+          <button type="button" onclick="saveModalApiKeyAndReprocess()" class="px-3.5 py-2 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-xs font-semibold shrink-0 transition">
+            Salvar Chave & Analisar
+          </button>
+        </div>
+
+        <!-- Barra de progresso da leitura do PDF / IA -->
+        <div id="t-pdf-status" class="hidden text-xs font-medium text-pink-600 dark:text-pink-300 bg-white dark:bg-[#1A1D23] px-3 py-2 rounded-xl border border-pink-200 dark:border-[#2D323B] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="t-pdf-spinner" class="w-3.5 h-3.5 border-2 border-pink-500 border-t-transparent rounded-full animate-spin shrink-0"></span>
+            <span id="t-pdf-status-text">Lendo páginas do PDF...</span>
+          </div>
+          <button type="button" onclick="reprocessCurrentTextWithAI()" class="text-[11px] underline font-bold text-pink-600 dark:text-pink-300 shrink-0">
+            Reprocessar com Gemini IA
+          </button>
+        </div>
+      </div>
+
+      <form id="text-form" onsubmit="saveAcademicText(event)" class="space-y-4 mt-4">
+        <input type="hidden" id="t-course-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Autor(es)</label>
+            <input type="text" id="t-author" placeholder="Preenchido automaticamente pelo PDF..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Obra / Capítulo / Artigo (Ano)</label>
+            <input type="text" id="t-title" placeholder="Preenchido automaticamente pelo PDF..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Temas / Conceitos-Chave (separados por vírgula)</label>
+            <input type="text" id="t-concepts" placeholder="Ex: Fragilidade Financeira, Financiamento Ponzi" class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Quadrimestre</label>
+            <input type="text" id="t-term" value="2026.3" class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Tese Central do Autor</label>
+          <textarea id="t-thesis" rows="2" placeholder="Qual a proposição fundamental defendida pelo autor neste texto?" class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Argumentos Principais & Texto Integral / Notas de Aula</label>
+          <textarea id="t-body" rows="5" placeholder="O texto extraído do PDF ou a síntese aprofundada dos argumentos aparecerá aqui..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Citação Literal Verificável</label>
+            <input type="text" id="t-quote" placeholder="Trecho exato extraído do PDF..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-[#475569] dark:text-slate-400 mb-1">Página(s)</label>
+            <input type="text" id="t-page" placeholder="Ex: p. 7-8" class="w-full px-3.5 py-2.5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-sm focus:border-pink-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-pink-100 dark:border-[#2D323B]">
+          <button type="button" onclick="reprocessCurrentTextWithAI()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FFF0F5] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-pink-600 dark:text-pink-300 text-xs font-semibold hover:bg-pink-100 transition">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Reprocessar com Gemini IA</span>
+          </button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeTextModal()" class="px-4 py-2.5 rounded-xl bg-[#FFF0F5] dark:bg-[#121417] text-[#1E293B] dark:text-pink-200 text-sm font-medium">Cancelar</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-sm font-semibold shadow-sm shadow-pink-400/20">Incorporar à Base</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DA APLICAÇÃO (PDF.JS, OCR MULTIMODAL, GEMINI API & ESTADO)    -->
+  <!-- ===================================================================== -->
+  <script>
+    const PRIMARY_MODEL = "models/gemini-3.5-flash-lite";
+    const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+
+    const DEFAULT_DATA = {
+      disciplinas: [
+        {
+          id: "disc-1",
+          nome: "Macroeconomia Pós-Keynesiana e Moeda",
+          professor: "Prof. Dr. Paulo Gala / Cátedra Economia UFABC",
+          dias: ["Segunda", "Quarta"],
+          horario: "19:00 – 21:00 • Campus SBC • Bloco A, Sala S-302",
+          planoEnsino: "Análise da não-neutralidade da moeda em economias monetárias de produção. Estudo do princípio da demanda efetiva, preferência pela liquidez, instabilidade financeira endógena e regimes cambiais em economias periféricas.",
+          cronograma: "Aula 01: Economia Monetária de Produção vs. Economia de Trocas (Keynes, Cap. 2).\nAula 02: O Princípio da Demanda Efetiva e Expectativas de Curto/Longo Prazo (Keynes, Cap. 3 e 5).\nAula 03: Preferência pela Liquidez, Taxa Própria de Juros e Precificação de Ativos (Keynes, Cap. 17).\nAula 04: A Hipótese da Instabilidade Financeira: Estruturas Hedge, Especulativa e Ponzi (Minsky).",
+          bibObrigatoria: "KEYNES, J. M. A Teoria Geral do Emprego, do Juro e da Moeda (1936). Caps. 3, 5, 12 e 17.\nMINSKY, H. P. Stabilizing an Unstable Economy (1986). Caps. 8 e 9.",
+          bibComplementar: "DAVIDSON, P. Money and the Real World (1978).\nCARVALHO, F. J. C. Mr. Keynes and the Post Keynesians (1992).",
+          formula: "0.4 * P1 + 0.4 * P2 + 0.2 * T1",
+          metaNota: 8.5,
+          avaliacoes: [
+            { id: "av-1", sigla: "P1", nome: "Prova 1 (Teoria Geral)", tipo: "Prova", peso: 0.4, data: "2026-10-28", nota: 8.2 },
+            { id: "av-2", sigla: "T1", nome: "Resenha Crítica Minsky", tipo: "Trabalho", peso: 0.2, data: "2026-11-18", nota: 9.0 },
+            { id: "av-3", sigla: "P2", nome: "Prova 2 (Instabilidade e Moeda)", tipo: "Prova", peso: 0.4, data: "2026-12-16", nota: null }
+          ],
+          textos: [
+            {
+              id: "txt-1",
+              author: "John Maynard Keynes",
+              title: "A Teoria Geral do Emprego, do Juro e da Moeda — Cap. 17: As Propriedades Essenciais do Juro e do Dinheiro (1936)",
+              term: "2026.3",
+              concepts: ["Preferência pela Liquidez", "Taxa Própria de Juros", "Não-Neutralidade da Moeda", "Incerteza Fundamental"],
+              thesis: "A moeda possui elasticidades de produção e de substituição próximas de zero, o que faz com que a taxa monetária de juros decline mais lentamente do que a eficiência marginal do capital, impondo um limite ao pleno emprego antes da escassez física de recursos.",
+              body: "Keynes define a taxa própria de juros de qualquer ativo durável pela equação q - c + l, onde 'q' é o rendimento esperado, 'c' o custo de manutenção e 'l' o prêmio de liquidez. Enquanto bens reprodutíveis têm 'q' dominante e 'l' desprezível, a moeda possui 'q' e 'c' nulos, mas um prêmio de liquidez 'l' substancial devido à incerteza não-ergódica sobre o futuro.",
+              quote: "O desemprego desenvolve-se, isto é, porque as pessoas querem a lua; os homens não podem ser empregados quando o objeto de desejo (isto é, o dinheiro) é algo que não pode ser produzido e cuja procura não pode ser facilmente contida.",
+              page: "p. 193",
+              divergencias: "Diverge frontalmente da síntese neoclássica (Hicks/Modigliani), que reduz a preferência pela liquidez a uma rigidez temporária de preços."
+            }
+          ]
+        }
+      ],
+      memoria: [
+        {
+          id: "mem-1",
+          courseId: "disc-1",
+          date: "2026-12-07",
+          content: "Concluímos o Cap. 17 da Teoria Geral de Keynes sobre as propriedades essenciais do juro e da moeda.",
+          stoppedAt: "Início da transição para Hyman Minsky (faltou apresentar a taxonomia Hedge/Especulativa/Ponzi).",
+          pending: "Aprofundar como a fragilidade financeira de Minsky se conecta com o prêmio de liquidez ('l') de Keynes."
+        }
+      ]
+    };
+
+    let appState = {
+      disciplinas: [],
+      memoria: [],
+      selectedDay: "Segunda",
+      activeTab: "dashboard"
+    };
+
+    // Estado temporário para reprocessamento / OCR de PDFs
+    let lastExtractedRawPDFText = "";
+    let lastUploadedFileName = "";
+    let lastUploadedPDFBase64 = "";
+    let lastUploadedSyllabusBase64 = "";
+    let lastUploadedSyllabusFileName = "";
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      detectCurrentDay();
+      initTheme();
+      const savedKey = localStorage.getItem("ufabc_gemini_api_key");
+      if (savedKey) {
+        document.getElementById("gemini-api-key").value = savedKey;
+      }
+      renderAll();
+      lucide.createIcons();
+    });
+
+    function loadState() {
+      const saved = localStorage.getItem("ufabc_academic_db_v1");
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          appState.disciplinas = parsed.disciplinas || DEFAULT_DATA.disciplinas;
+          appState.memoria = parsed.memoria || DEFAULT_DATA.memoria;
+        } catch (e) {
+          appState.disciplinas = JSON.parse(JSON.stringify(DEFAULT_DATA.disciplinas));
+          appState.memoria = JSON.parse(JSON.stringify(DEFAULT_DATA.memoria));
+        }
+      } else {
+        appState.disciplinas = JSON.parse(JSON.stringify(DEFAULT_DATA.disciplinas));
+        appState.memoria = JSON.parse(JSON.stringify(DEFAULT_DATA.memoria));
+        saveState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem("ufabc_academic_db_v1", JSON.stringify({
+        disciplinas: appState.disciplinas,
+        memoria: appState.memoria
+      }));
+    }
+
+    function detectCurrentDay() {
+      const now = new Date();
+      const diasMap = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+      const hojeNome = diasMap[now.getDay()];
+      const dataFormatada = now.toLocaleDateString("pt-BR", {
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+        year: "numeric"
+      });
+
+      document.getElementById("current-date-badge").textContent =
+        dataFormatada.charAt(0).toUpperCase() + dataFormatada.slice(1);
+
+      if (["Segunda", "Terça", "Quarta", "Quinta", "Sexta"].includes(hojeNome)) {
+        appState.selectedDay = hojeNome;
+      } else {
+        appState.selectedDay = "Segunda";
+      }
+
+      const memDateInput = document.getElementById("mem-date");
+      if (memDateInput) {
+        memDateInput.value = now.toISOString().split("T")[0];
+      }
+    }
+
+    function initTheme() {
+      const theme = localStorage.getItem("ufabc_theme") || "light";
+      if (theme === "dark") {
+        document.documentElement.classList.add("dark");
+        document.getElementById("theme-label").textContent = "Modo Claro";
+      } else {
+        document.documentElement.classList.remove("dark");
+        document.getElementById("theme-label").textContent = "Modo Escuro";
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle("dark");
+      localStorage.setItem("ufabc_theme", isDark ? "dark" : "light");
+      document.getElementById("theme-label").textContent = isDark ? "Modo Claro" : "Modo Escuro";
+    }
+
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const bgClass = type === "error"
+        ? "bg-rose-500 text-white"
+        : type === "info"
+        ? "bg-pink-400 text-white"
+        : "bg-pink-500 text-white";
+
+      toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg shadow-pink-400/20 text-xs sm:text-sm font-medium flex items-center gap-2.5 transform transition-all duration-300 pointer-events-auto`;
+      toast.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    function switchTab(tabId) {
+      appState.activeTab = tabId;
+      document.querySelectorAll(".tab-section").forEach(sec => sec.classList.add("hidden"));
+      document.getElementById(`tab-${tabId}`).classList.remove("hidden");
+
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.className = "nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold bg-pink-100/80 dark:bg-[#242933] text-pink-600 dark:text-pink-300 border border-pink-200 dark:border-[#373E4A] transition-all";
+        } else {
+          btn.className = "nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-[#475569] dark:text-slate-400 hover:bg-[#FFF0F5] dark:hover:bg-[#1E222A] transition-all";
+        }
+      });
+
+      document.querySelectorAll(".mobile-nav-btn").forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.className = "mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-bold text-pink-600 dark:text-pink-300 bg-pink-100/80 dark:bg-[#242933]";
+        } else {
+          btn.className = "mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-2 rounded-xl text-[11px] font-medium text-[#475569] dark:text-slate-400";
+        }
+      });
+
+      lucide.createIcons();
+    }
+
+    function renderAll() {
+      switchTab(appState.activeTab);
+      selectDay(appState.selectedDay);
+      renderCourses();
+      renderMemory();
+      renderGrades();
+      renderLibrary();
+    }
+
+    // =========================================================================
+    // CHAMADA UNIFICADA GEMINI API (models/gemini-3.5-flash-lite + FALLBACK)
+    // =========================================================================
+    function normalizeModelPath(modelName) {
+      return modelName.startsWith("models/") ? modelName : `models/${modelName}`;
+    }
+
+    async function callGeminiWithFallback(apiKey, parts, generationConfig = null) {
+      const candidates = [PRIMARY_MODEL, FALLBACK_MODEL];
+      let lastError = null;
+
+      for (const model of candidates) {
+        const modelPath = normalizeModelPath(model);
+        const url = `https://generativelanguage.googleapis.com/v1beta/${modelPath}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const body = { contents: [{ parts }] };
+        if (generationConfig) body.generationConfig = generationConfig;
+
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error?.message || `HTTP ${res.status}`);
+          }
+          return data;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+
+      throw lastError || new Error("Falha ao consultar a Gemini API.");
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || "");
+          const base64 = result.includes(",") ? result.split(",")[1] : result;
+          resolve(base64);
+        };
+        reader.onerror = () => reject(new Error("Não foi possível ler o arquivo PDF em base64."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // =========================================================================
+    // MOTOR DE EXTRAÇÃO NATIVA DE PDF NO NAVEGADOR (PDF.JS)
+    // =========================================================================
+    async function extrairTextoPDF(file, onProgress) {
+      if (!window.pdfjsLib) {
+        throw new Error("Biblioteca PDF.js não carregada. Verifique sua conexão.");
+      }
+
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer });
+      const pdf = await loadingTask.promise;
+      const totalPages = pdf.numPages;
+      let fullText = "";
+      let meaningfulChars = 0;
+
+      for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+        if (typeof onProgress === "function") {
+          onProgress(pageNum, totalPages);
+        }
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items
+          .map(item => item.str)
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim();
+
+        meaningfulChars += pageText.length;
+        fullText += `\n\n--- [PÁGINA ${pageNum}] ---\n${pageText}`;
+      }
+
+      return {
+        text: fullText.trim(),
+        numPages: totalPages,
+        hasSelectableText: meaningfulChars >= 40
+      };
+    }
+
+    // =========================================================================
+    // UPLOAD & PARSER AUTOMÁTICO DE PLANO DE ENSINO EM PDF (COM OCR FALLBACK)
+    // =========================================================================
+    async function handleSyllabusPDFUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      lastUploadedSyllabusFileName = file.name.replace(/\.pdf$/i, "");
+      const statusBox = document.getElementById("c-pdf-status");
+      const statusText = document.getElementById("c-pdf-status-text");
+      statusBox.classList.remove("hidden");
+      statusText.textContent = "Iniciando leitura do Plano de Ensino...";
+
+      try {
+        const { text, numPages, hasSelectableText } = await extrairTextoPDF(file, (curr, total) => {
+          statusText.textContent = `Lendo página ${curr} de ${total} do Plano de Ensino...`;
+        });
+
+        let base64Pdf = "";
+        if (!hasSelectableText) {
+          statusText.textContent = "PDF escaneado detectado. Preparando OCR multimodal via Gemini...";
+          base64Pdf = await fileToBase64(file);
+          lastUploadedSyllabusBase64 = base64Pdf;
+        }
+
+        const apiKey = (localStorage.getItem("ufabc_gemini_api_key") || "").trim();
+        if (!apiKey) {
+          if (!document.getElementById("c-name").value) {
+            document.getElementById("c-name").value = lastUploadedSyllabusFileName;
+          }
+          if (hasSelectableText) {
+            document.getElementById("c-syllabus").value = text.slice(0, 1200);
+            document.getElementById("c-cronograma").value = text.slice(0, 3000);
+          }
+          statusBox.classList.add("hidden");
+          showToast("PDF anexado! Cadastre sua chave AIzaSy na aba 06h BRT para extração/OCR automático.", "info");
+          return;
+        }
+
+        statusText.textContent = hasSelectableText
+          ? `Analisando ${numPages} página(s) com Gemini...`
+          : `Executando OCR em ${numPages} página(s) do Plano via Gemini...`;
+
+        const prompt = `Analise o Plano de Ensino universitário e extraia os dados estruturados em JSON puro.
+Regras:
+- "dias": array contendo apenas os dias da semana encontrados dentre ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"]. Se não encontrar, retorne [].
+- "avaliacoes": array de objetos com {"sigla": "P1", "nome": "Prova 1", "tipo": "Prova", "peso": 0.5, "data": "YYYY-MM-DD"} (use "" em data se não houver data explícita; tipo deve ser "Prova", "Trabalho", "Lista" ou "Seminário").
+- "formula": fórmula matemática usando as siglas das avaliações (ex: "0.4 * P1 + 0.4 * P2 + 0.2 * T1").`;
+
+        const parts = hasSelectableText
+          ? [{ text: `${prompt}\n\nTexto do Plano de Ensino:\n${text.slice(0, 90000)}` }]
+          : [
+              { inlineData: { mimeType: "application/pdf", data: base64Pdf } },
+              { text: prompt }
+            ];
+
+        const data = await callGeminiWithFallback(apiKey, parts, {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              nome: { type: "STRING" },
+              professor: { type: "STRING" },
+              dias: { type: "ARRAY", items: { type: "STRING" } },
+              horario: { type: "STRING" },
+              planoEnsino: { type: "STRING" },
+              cronograma: { type: "STRING" },
+              bibObrigatoria: { type: "STRING" },
+              bibComplementar: { type: "STRING" },
+              formula: { type: "STRING" },
+              avaliacoes: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    sigla: { type: "STRING" },
+                    nome: { type: "STRING" },
+                    tipo: { type: "STRING" },
+                    peso: { type: "NUMBER" },
+                    data: { type: "STRING" }
+                  }
+                }
+              }
+            }
+          }
+        });
+
+        const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        const parsed = JSON.parse(rawJson);
+
+        if (parsed.nome) document.getElementById("c-name").value = parsed.nome;
+        if (parsed.professor) document.getElementById("c-prof").value = parsed.professor;
+        if (parsed.horario) document.getElementById("c-schedule").value = parsed.horario;
+        if (parsed.planoEnsino) document.getElementById("c-syllabus").value = parsed.planoEnsino;
+        if (parsed.cronograma) document.getElementById("c-cronograma").value = parsed.cronograma;
+        if (parsed.bibObrigatoria) document.getElementById("c-bib-req").value = parsed.bibObrigatoria;
+        if (parsed.bibComplementar) document.getElementById("c-bib-comp").value = parsed.bibComplementar;
+
+        if (Array.isArray(parsed.dias)) {
+          document.querySelectorAll("#c-days-checkboxes input").forEach(cb => {
+            cb.checked = parsed.dias.includes(cb.value);
+          });
+        }
+
+        if (Array.isArray(parsed.avaliacoes) && parsed.avaliacoes.length > 0) {
+          document.getElementById("c-suggested-evals").value = JSON.stringify(parsed.avaliacoes);
+        }
+        if (parsed.formula) {
+          document.getElementById("c-suggested-formula").value = parsed.formula;
+        }
+
+        statusBox.classList.add("hidden");
+        showToast("Plano de Ensino lido e preenchido automaticamente!");
+      } catch (err) {
+        statusBox.classList.add("hidden");
+        showToast(`Erro ao ler Plano PDF: ${err.message}`, "error");
+      } finally {
+        event.target.value = "";
+      }
+    }
+
+    // =========================================================================
+    // UPLOAD & ANÁLISE APROFUNDADA DE TEXTO / ARTIGO EM PDF (COM OCR FALLBACK)
+    // =========================================================================
+    async function handleTextPDFUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      lastUploadedFileName = file.name.replace(/\.pdf$/i, "");
+      lastUploadedPDFBase64 = "";
+
+      const statusBox = document.getElementById("t-pdf-status");
+      const statusText = document.getElementById("t-pdf-status-text");
+      const spinner = document.getElementById("t-pdf-spinner");
+
+      statusBox.classList.remove("hidden");
+      spinner.classList.remove("hidden");
+      statusText.textContent = "Abrindo PDF no navegador...";
+
+      try {
+        const { text, numPages, hasSelectableText } = await extrairTextoPDF(file, (curr, total) => {
+          statusText.textContent = `Lendo página ${curr} de ${total}...`;
+        });
+
+        lastExtractedRawPDFText = text;
+        if (hasSelectableText) {
+          document.getElementById("t-body").value = text;
+        } else {
+          lastUploadedPDFBase64 = await fileToBase64(file);
+          if (!document.getElementById("t-body").value) {
+            document.getElementById("t-body").value = `[PDF escaneado sem camada de texto — ${numPages} página(s). OCR automático via Gemini será executado.]`;
+          }
+        }
+
+        if (!document.getElementById("t-title").value) {
+          document.getElementById("t-title").value = lastUploadedFileName;
+        }
+
+        const apiKey = (localStorage.getItem("ufabc_gemini_api_key") || "").trim();
+        if (!apiKey) {
+          spinner.classList.add("hidden");
+          statusText.textContent = hasSelectableText
+            ? `Extraídas ${numPages} página(s). Cole sua chave AIzaSy abaixo para análise automática:`
+            : `PDF escaneado (${numPages} pág.). Cole sua chave AIzaSy abaixo para OCR automático:`;
+          document.getElementById("modal-api-key-box").classList.remove("hidden");
+          showToast("PDF anexado! Adicione a chave AIzaSy para extração/OCR automático.", "info");
+          return;
+        }
+
+        await analyzeExtractedTextWithGemini(text, numPages, apiKey, !hasSelectableText);
+      } catch (err) {
+        spinner.classList.add("hidden");
+        statusText.textContent = `Falha na leitura: ${err.message}`;
+        showToast(`Erro no PDF: ${err.message}`, "error");
+      } finally {
+        event.target.value = "";
+      }
+    }
+
+    function saveModalApiKeyAndReprocess() {
+      const keyVal = document.getElementById("modal-gemini-key").value.trim();
+      if (!keyVal) {
+        showToast("Cole uma chave AIzaSy válida primeiro.", "error");
+        return;
+      }
+      localStorage.setItem("ufabc_gemini_api_key", keyVal);
+      document.getElementById("gemini-api-key").value = keyVal;
+      document.getElementById("modal-api-key-box").classList.add("hidden");
+      reprocessCurrentTextWithAI();
+    }
+
+    async function reprocessCurrentTextWithAI() {
+      const apiKey = (localStorage.getItem("ufabc_gemini_api_key") || "").trim();
+      if (!apiKey) {
+        document.getElementById("modal-api-key-box").classList.remove("hidden");
+        showToast("Insira sua chave AIzaSy... do Google AI Studio para analisar com IA.", "error");
+        return;
+      }
+
+      const sourceText = lastExtractedRawPDFText || document.getElementById("t-body").value.trim();
+      const useOCR = !sourceText || sourceText.length < 40 || sourceText.startsWith("[PDF escaneado");
+
+      if (useOCR && !lastUploadedPDFBase64) {
+        showToast("Anexe um PDF ou cole o texto antes de reprocessar.", "error");
+        return;
+      }
+
+      await analyzeExtractedTextWithGemini(sourceText, null, apiKey, useOCR);
+    }
+
+    async function analyzeExtractedTextWithGemini(fullText, numPages, apiKey, useOCR = false) {
+      const statusBox = document.getElementById("t-pdf-status");
+      const statusText = document.getElementById("t-pdf-status-text");
+      const spinner = document.getElementById("t-pdf-spinner");
+
+      statusBox.classList.remove("hidden");
+      spinner.classList.remove("hidden");
+      statusText.textContent = useOCR
+        ? "Executando OCR multimodal no PDF escaneado com Gemini..."
+        : numPages
+        ? `Analisando ${numPages} página(s) com Gemini (extraindo tese, argumentos e citação literal)...`
+        : "Analisando texto com Gemini...";
+
+      try {
+        const prompt = `Você é um pesquisador acadêmico sênior. Analise integralmente o documento acadêmico e retorne um JSON puro preenchendo os metadados e a análise profunda.
+
+REGRAS CRÍTICAS E INEGOCIÁVEIS:
+1. "autores": Nome(s) completo(s) do(s) autor(es) identificado(s).
+2. "obra": Título completo do artigo, capítulo ou livro e ano de publicação (se disponível).
+3. "temas": 4 a 6 conceitos-chave fundamentais separados por vírgula.
+4. "tese": Síntese rigorosa da tese central defendida pelo autor.
+5. "argumentos": Análise aprofundada e detalhada dos principais argumentos, etapas lógicas, conceitos e evidências do texto integral (se usar OCR, inclua o texto transcrito por página).
+6. "citacao": Copie IPSIS LITTERIS um trecho fundamental do documento. NUNCA invente citações.
+7. "pagina": Indique a página exata onde a "citacao" aparece (ex: "p. 14").`;
+
+        const parts = useOCR && lastUploadedPDFBase64
+          ? [
+              { inlineData: { mimeType: "application/pdf", data: lastUploadedPDFBase64 } },
+              { text: prompt }
+            ]
+          : [{ text: `${prompt}\n\nTexto extraído:\n${fullText.slice(0, 140000)}` }];
+
+        const data = await callGeminiWithFallback(apiKey, parts, {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              autores: { type: "STRING" },
+              obra: { type: "STRING" },
+              temas: { type: "STRING" },
+              tese: { type: "STRING" },
+              argumentos: { type: "STRING" },
+              citacao: { type: "STRING" },
+              pagina: { type: "STRING" }
+            },
+            required: ["autores", "obra", "temas", "tese", "argumentos", "citacao", "pagina"]
+          }
+        });
+
+        const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        const parsed = JSON.parse(rawJson);
+
+        if (parsed.autores) document.getElementById("t-author").value = parsed.autores;
+        if (parsed.obra) document.getElementById("t-title").value = parsed.obra;
+        if (parsed.temas) document.getElementById("t-concepts").value = parsed.temas;
+        if (parsed.tese) document.getElementById("t-thesis").value = parsed.tese;
+        if (parsed.argumentos) document.getElementById("t-body").value = parsed.argumentos;
+        if (parsed.citacao) document.getElementById("t-quote").value = parsed.citacao;
+        if (parsed.pagina) document.getElementById("t-page").value = parsed.pagina;
+
+        spinner.classList.add("hidden");
+        statusText.textContent = useOCR
+          ? "OCR concluído! Campos preenchidos automaticamente pelo Gemini."
+          : "Análise concluída! Todos os campos foram preenchidos automaticamente.";
+        showToast("PDF analisado com sucesso pela IA! Revise e clique em Incorporar à Base.");
+      } catch (err) {
+        spinner.classList.add("hidden");
+        statusText.textContent = `Erro na IA: ${err.message} (você ainda pode salvar o rascunho abaixo).`;
+        showToast(`Erro na IA: ${err.message}`, "error");
+      }
+    }
+
+    // =========================================================================
+    // SEÇÃO 1: DASHBOARD & GERAÇÃO DE PDF EDITORIAL (LAYOUT LIMPO APROVADO)
+    // =========================================================================
+    function selectDay(day) {
+      appState.selectedDay = day;
+      document.querySelectorAll(".day-pill").forEach(pill => {
+        if (pill.dataset.day === day) {
+          pill.className = "day-pill px-3 py-2 rounded-lg text-xs font-bold bg-pink-400 text-white shadow-sm transition";
+        } else {
+          pill.className = "day-pill px-3 py-2 rounded-lg text-xs font-semibold text-[#1E293B] dark:text-pink-200 hover:bg-pink-100 dark:hover:bg-[#242933] transition";
+        }
+      });
+
+      renderTodayClasses();
+      generateDailyPrep(false);
+    }
+
+    function renderTodayClasses() {
+      const container = document.getElementById("today-classes-grid");
+      const aulas = appState.disciplinas.filter(d => d.dias.includes(appState.selectedDay));
+
+      if (aulas.length === 0) {
+        container.innerHTML = `
+          <div class="md:col-span-2 p-6 rounded-2xl border border-dashed border-pink-300 dark:border-[#2D323B] bg-[#FFF5F8] dark:bg-[#121417] text-center">
+            <p class="text-sm font-semibold text-[#1E293B] dark:text-pink-200">Nenhuma aula cadastrada para ${appState.selectedDay}-feira.</p>
+            <p class="text-xs text-[#475569] dark:text-slate-400 mt-1">Conforme configurado, a rotina das 06:00 BRT não gera PDF em dias sem aula.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = aulas.map(d => {
+        const logs = appState.memoria.filter(m => m.courseId === d.id);
+        const lastLog = logs[logs.length - 1];
+        return `
+          <div class="p-4 rounded-2xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-pink-100 dark:bg-[#242933] text-pink-600 dark:text-pink-300">
+                  ${d.dias.join(" • ")}
+                </span>
+                <span class="text-xs font-mono text-[#475569] dark:text-slate-400">${d.textos.length} texto(s) na base</span>
+              </div>
+              <h3 class="font-bold text-base mt-2 text-[#1E293B] dark:text-white">${d.nome}</h3>
+              <p class="text-xs text-[#475569] dark:text-slate-300 mt-0.5">${d.professor || "Docente não informado"}</p>
+              <p class="text-xs text-[#475569] dark:text-slate-400 mt-1 flex items-center gap-1.5">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-pink-500 dark:text-pink-300"></i>
+                <span>${d.horario || "Horário a definir"}</span>
+              </p>
+            </div>
+            <div class="pt-2.5 border-t border-pink-200/70 dark:border-[#2D323B] text-xs">
+              <span class="font-semibold text-[#1E293B] dark:text-pink-200">Último ponto registrado:</span>
+              <span class="text-[#475569] dark:text-slate-300">${lastLog ? lastLog.stoppedAt : "Início do quadrimestre (sem atrasos)."}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+      lucide.createIcons();
+    }
+
+    async function generateDailyPrep(useAI = false) {
+      const container = document.getElementById("pdf-print-container");
+      const aulas = appState.disciplinas.filter(d => d.dias.includes(appState.selectedDay));
+      const hojeStr = new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+
+      if (aulas.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-[#475569] dark:text-slate-400">
+            <p class="font-serif italic text-lg">Sem disciplinas agendadas para ${appState.selectedDay}-feira.</p>
+            <p class="text-xs mt-2">Selecione outro dia útil acima ou cadastre disciplinas na aba "Matérias & Upload PDF".</p>
+          </div>
+        `;
+        document.getElementById("pdf-word-count").textContent = "0 palavras";
+        return;
+      }
+
+      if (useAI) {
+        const apiKey = (localStorage.getItem("ufabc_gemini_api_key") || "").trim();
+        if (!apiKey) {
+          showToast("Configure sua chave AIzaSy do Google AI Studio na aba '06h BRT' primeiro.", "error");
+          switchTab("automacao");
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="py-16 text-center space-y-3">
+            <div class="w-10 h-10 border-4 border-pink-400 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p class="font-semibold text-sm">Sintetizando textos integrais, histórico real e citações via Gemini API...</p>
+          </div>
+        `;
+
+        try {
+          const payloadContext = aulas.map(d => ({
+            disciplina: d.nome,
+            planoEnsino: d.planoEnsino,
+            cronograma: d.cronograma,
+            historicoReal: appState.memoria.filter(m => m.courseId === d.id),
+            textos: d.textos
+          }));
+
+          const prompt = `Você é um assistente acadêmico universitário sênior. Gere o dossiê completo de preparação de aula para ${appState.selectedDay}-feira (${hojeStr}) em HTML limpo (usando tags <h2>, <h3>, <p>, <blockquote>, <ul>, <li>, <strong>) sem tags <html> ou <body>.
+Regras inegociáveis:
+1. Não omita argumentos importantes para economizar tokens; faça análise profunda e rigorosa.
+2. Nunca invente citações ou páginas; use apenas citações verificáveis dos textos fornecidos.
+3. Para cada disciplina, organize obrigatoriamente nas 5 seções abaixo, SEM letras (A., B., C., D., E.) na frente dos títulos:
+   - REVISÃO DO CONTEÚDO ANTERIOR & ANDAMENTO REAL
+   - INTRODUÇÃO AO CONTEÚDO DE HOJE
+   - ANÁLISE APROFUNDADA DOS TEXTOS & CITAÇÕES VERIFICÁVEIS
+   - DÚVIDAS, LIMITAÇÕES TEÓRICAS E PONTOS DE DISCUSSÃO
+   - OBJETIVOS DE APRENDIZAGEM (METAS AO FINAL DA AULA)
+
+Dados: ${JSON.stringify(payloadContext)}`;
+
+          const data = await callGeminiWithFallback(apiKey, [{ text: prompt }]);
+          const generatedHtml = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const cleanHtml = generatedHtml.replace(/```html|```/g, "");
+
+          container.innerHTML = `
+            <header class="border-b-2 border-pink-400 pb-6 mb-8">
+              <div class="flex justify-between items-center text-xs font-mono uppercase tracking-widest text-pink-500 dark:text-pink-300 mb-2">
+                <span>Assistente Acadêmico UFABC • Edição Matinal (IA)</span>
+                <span>${appState.selectedDay}-feira • ${hojeStr}</span>
+              </div>
+              <h1 class="font-serif text-2xl sm:text-3xl font-bold leading-tight">Suas Aulas de hoje</h1>
+            </header>
+            <div class="prose dark:prose-invert max-w-none font-serif text-sm sm:text-base leading-relaxed space-y-4">
+              ${cleanHtml}
+            </div>
+          `;
+          updateWordCount();
+          showToast("Dossiê aprofundado gerado com sucesso via Gemini API!");
+          return;
+        } catch (err) {
+          showToast(`Falha na API: ${err.message}. Exibindo compilação local estruturada.`, "error");
+        }
+      }
+
+      const tocHtml = aulas.map((d, idx) => `
+        <li class="flex justify-between items-baseline border-b border-dotted border-pink-300 dark:border-[#2D323B] py-1">
+          <span class="font-medium">${idx + 1}. ${d.nome}</span>
+          <span class="text-xs font-mono text-[#475569] dark:text-slate-400">${(d.horario || "").split("•")[0].trim()}</span>
+        </li>
+      `).join("");
+
+      const sectionsHtml = aulas.map((d, idx) => {
+        const logs = appState.memoria.filter(m => m.courseId === d.id);
+        const lastLog = logs[logs.length - 1];
+        const cronoLines = (d.cronograma || "").split("\n").filter(Boolean);
+        const nextTopic = cronoLines[Math.min(logs.length, cronoLines.length - 1)] || "Continuidade do plano de ensino";
+
+        const textosAnaliseHtml = d.textos.length > 0 ? d.textos.map(t => `
+          <div class="mt-5 p-5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] avoid-break space-y-3">
+            <div class="border-b border-pink-200/80 dark:border-[#2D323B] pb-2">
+              <p class="text-xs font-mono uppercase tracking-wider text-pink-500 dark:text-pink-300 font-semibold">${t.author || "Autor não especificado"}</p>
+              <h5 class="font-serif font-bold text-base mt-0.5">${t.title || "Material sem título"}</h5>
+            </div>
+
+            <div class="text-sm space-y-2 leading-relaxed">
+              ${t.thesis ? `<p><strong>Tese Central:</strong> ${t.thesis}</p>` : ""}
+              ${t.body ? `<p class="whitespace-pre-line"><strong>Desenvolvimento Argumentativo e Evidências:</strong> ${t.body}</p>` : ""}
+              ${t.concepts && t.concepts.length > 0 ? `<p><strong>Conceitos Fundamentais:</strong> ${t.concepts.map(c => `<span class="inline-block px-2 py-0.5 mr-1.5 rounded bg-pink-100 dark:bg-[#242933] text-pink-600 dark:text-pink-300 text-xs font-sans font-medium">${c}</span>`).join("")}</p>` : ""}
+              ${t.divergencias ? `<p><strong>Conexões e Divergências Teóricas:</strong> ${t.divergencias}</p>` : ""}
+            </div>
+
+            ${t.quote ? `
+              <blockquote class="border-l-4 border-pink-400 pl-4 py-2 my-3 bg-white dark:bg-[#1A1D23] rounded-r-lg italic font-serif text-sm text-[#334155] dark:text-slate-200">
+                “${t.quote}”
+                <footer class="not-italic font-sans text-xs font-semibold text-[#475569] dark:text-slate-400 mt-1.5">
+                  — ${t.author || "Autor"}, ${t.title || "Obra"} (${t.page || "Página não especificada"})
+                </footer>
+              </blockquote>
+            ` : ""}
+          </div>
+        `).join("") : `<p class="text-sm italic text-[#475569] dark:text-slate-400">Nenhum texto cadastrado para esta disciplina ainda. Suba um PDF na aba "Matérias".</p>`;
+
+        return `
+          <section class="${idx > 0 ? 'page-break-before pt-8 border-t-2 border-pink-200 dark:border-[#2D323B]' : ''} space-y-6">
+            <div class="bg-[#FFF0F5] dark:bg-[#121417] p-5 rounded-xl border-l-4 border-pink-400 avoid-break">
+              <span class="text-xs font-mono uppercase tracking-wider text-pink-500 dark:text-pink-300 font-bold">Disciplina ${idx + 1} de ${aulas.length}</span>
+              <h2 class="font-serif text-xl sm:text-2xl font-bold mt-1">${d.nome}</h2>
+            </div>
+
+            <div class="space-y-2 avoid-break">
+              <h3 class="text-base font-bold uppercase tracking-wide text-pink-600 dark:text-pink-300 border-b border-pink-200 dark:border-[#2D323B] pb-1">
+                REVISÃO DO CONTEÚDO ANTERIOR & ANDAMENTO REAL
+              </h3>
+              <p class="text-sm leading-relaxed">
+                <strong>Status da Memória Acadêmica:</strong> ${lastLog
+                  ? `Na última aula registrada (${new Date(lastLog.date + "T12:00:00").toLocaleDateString("pt-BR")}), discutiu-se: <em>${lastLog.content}</em>. O docente interrompeu a exposição exatamente em: <strong>${lastLog.stoppedAt}</strong>.`
+                  : "Ainda não há registros pós-aula lançados na memória acadêmica; seguimos a sequência inicial do cronograma previsto."}
+              </p>
+              ${lastLog?.pending ? `<p class="text-sm leading-relaxed text-pink-700 dark:text-pink-200 bg-[#FFF0F5] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] p-3 rounded-lg"><strong>Pendência para retomada imediata:</strong> ${lastLog.pending}</p>` : ""}
+            </div>
+
+            <div class="space-y-2 avoid-break">
+              <h3 class="text-base font-bold uppercase tracking-wide text-pink-600 dark:text-pink-300 border-b border-pink-200 dark:border-[#2D323B] pb-1">
+                INTRODUÇÃO AO CONTEÚDO DE HOJE
+              </h3>
+              <p class="text-sm leading-relaxed">
+                <strong>Tópico Previsto no Cronograma:</strong> ${nextTopic}
+              </p>
+              <p class="text-sm leading-relaxed">
+                <strong>Contextualização & Ementa:</strong> ${d.planoEnsino || "Conforme plano de ensino cadastrado."}
+              </p>
+            </div>
+
+            <div class="space-y-2">
+              <h3 class="text-base font-bold uppercase tracking-wide text-pink-600 dark:text-pink-300 border-b border-pink-200 dark:border-[#2D323B] pb-1">
+                ANÁLISE APROFUNDADA DOS TEXTOS & CITAÇÕES VERIFICÁVEIS
+              </h3>
+              ${textosAnaliseHtml}
+            </div>
+
+            <div class="space-y-2 avoid-break">
+              <h3 class="text-base font-bold uppercase tracking-wide text-pink-600 dark:text-pink-300 border-b border-pink-200 dark:border-[#2D323B] pb-1">
+                DÚVIDAS, LIMITAÇÕES TEÓRICAS E PONTOS DE DISCUSSÃO
+              </h3>
+              <ul class="list-disc pl-5 text-sm space-y-2 leading-relaxed">
+                <li><strong>Tensão Conceitual:</strong> De que maneira as premissas centrais de ${d.textos[0]?.author || "os autores da aula"} resistem às críticas ortodoxas ou institucionais contemporâneas?</li>
+                <li><strong>Conexão Contemporânea:</strong> Como os mecanismos analíticos discutidos no texto se manifestam na conjuntura econômica e social atual?</li>
+                <li><strong>Pergunta Estratégica ao Docente:</strong> “Professor(a), considerando o ponto em que paramos (${lastLog ? lastLog.stoppedAt : "na introdução do tema"}), qual é o elo causal determinante entre ${d.textos[0]?.concepts?.[0] || "o conceito central"} e os desdobramentos empíricos previstos na bibliografia?”</li>
+              </ul>
+            </div>
+
+            <div class="space-y-2 avoid-break">
+              <h3 class="text-base font-bold uppercase tracking-wide text-pink-600 dark:text-pink-300 border-b border-pink-200 dark:border-[#2D323B] pb-1">
+                OBJETIVOS DE APRENDIZAGEM (METAS AO FINAL DA AULA)
+              </h3>
+              <ol class="list-decimal pl-5 text-sm space-y-1.5 leading-relaxed font-medium">
+                <li>Reconstruir rigorosamente a tese central e o encadeamento lógico de ${d.textos.map(t => t.author).filter(Boolean).join(" e ") || "cada autor estudado"}.</li>
+                <li>Diferenciar os conceitos operacionais fundamentais (${d.textos.flatMap(t => t.concepts || []).slice(0, 4).join(", ") || "categorias da ementa"}) sem confusões terminológicas.</li>
+                <li>Articular o conteúdo ministrado hoje com o histórico acumulado das aulas anteriores da disciplina.</li>
+                <li>Formular ao menos uma intervenção crítica fundamentada em citação textual durante o debate em sala.</li>
+              </ol>
+            </div>
+
+            ${d.bibObrigatoria ? `
+              <div class="pt-3 border-t border-pink-200 dark:border-[#2D323B] text-xs text-[#475569] dark:text-slate-400 avoid-break">
+                <p class="font-bold uppercase tracking-wider mb-1 text-pink-600 dark:text-pink-300">Referências Bibliográficas da Disciplina</p>
+                <p class="whitespace-pre-line">${d.bibObrigatoria}</p>
+              </div>
+            ` : ""}
+          </section>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <header class="border-b-2 border-pink-400 pb-6 mb-6">
+          <div class="flex flex-wrap justify-between items-center gap-2 text-xs font-mono uppercase tracking-widest text-pink-500 dark:text-pink-300 mb-2">
+            <span>Assistente Acadêmico UFABC • Edição Matinal 06:00 BRT</span>
+            <span>${appState.selectedDay}-feira • ${hojeStr}</span>
+          </div>
+          <h1 class="font-serif text-2xl sm:text-3xl font-bold leading-tight">Suas Aulas de hoje</h1>
+        </header>
+
+        <div class="mb-8 p-5 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] avoid-break">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-pink-600 dark:text-pink-300 mb-2">Sumário das Disciplinas de Hoje</h2>
+          <ul class="text-sm space-y-1">${tocHtml}</ul>
+        </div>
+
+        <div class="space-y-10">
+          ${sectionsHtml}
+        </div>
+      `;
+
+      updateWordCount();
+    }
+
+    function updateWordCount() {
+      const text = document.getElementById("pdf-print-container").innerText || "";
+      const words = text.trim().split(/\s+/).filter(Boolean).length;
+      document.getElementById("pdf-word-count").textContent = `${words} palavras • Diagramação A4`;
+    }
+
+    function printPDF() {
+      showToast("Abrindo diálogo de impressão / Salvar como PDF...", "info");
+      setTimeout(() => window.print(), 250);
+    }
+
+    // =========================================================================
+    // SEÇÃO 2: GESTÃO DE DISCIPLINAS & TEXTOS INTEGRADOS
+    // =========================================================================
+    function renderCourses() {
+      const list = document.getElementById("courses-list");
+      list.innerHTML = appState.disciplinas.map(d => `
+        <div class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] p-5 sm:p-6 shadow-sm shadow-pink-200/30 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-pink-100 dark:border-[#2D323B] pb-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                ${d.dias.map(dia => `<span class="px-2.5 py-0.5 rounded-md bg-pink-100 dark:bg-[#242933] text-pink-600 dark:text-pink-300 text-xs font-bold">${dia}</span>`).join("")}
+                <span class="text-xs text-[#475569] dark:text-slate-400 font-mono">${d.horario || ""}</span>
+              </div>
+              <h3 class="text-xl font-bold">${d.nome}</h3>
+              <p class="text-sm text-[#475569] dark:text-slate-300">${d.professor || ""}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openTextModal('${d.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-xs font-semibold shadow-sm shadow-pink-400/20 transition">
+                <i data-lucide="file-plus" class="w-4 h-4"></i> Subir PDF / Texto
+              </button>
+              <button onclick="editCourse('${d.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFF0F5] dark:bg-[#121417] hover:bg-pink-100 dark:hover:bg-[#242933] text-[#1E293B] dark:text-pink-200 text-xs font-semibold transition">
+                <i data-lucide="edit-3" class="w-4 h-4"></i> Editar
+              </button>
+              <button onclick="deleteCourse('${d.id}')" class="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 hover:bg-rose-100 transition" title="Excluir Disciplina">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 text-sm">
+            <div class="space-y-3">
+              <div>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-pink-600 dark:text-pink-300 mb-1">Plano de Ensino & Ementa</h4>
+                <p class="text-[#334155] dark:text-slate-200 leading-relaxed">${d.planoEnsino || "Não informado."}</p>
+              </div>
+              <div>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-pink-600 dark:text-pink-300 mb-1">Cronograma Previsto</h4>
+                <pre class="font-sans whitespace-pre-line text-xs bg-[#FFF5F8] dark:bg-[#121417] p-3.5 rounded-xl border border-pink-200/80 dark:border-[#2D323B] text-[#334155] dark:text-slate-200 leading-relaxed">${d.cronograma || "Não informado."}</pre>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-pink-600 dark:text-pink-300 mb-1">Bibliografia Obrigatória & Complementar</h4>
+                <div class="text-xs bg-[#FFF5F8] dark:bg-[#121417] p-3.5 rounded-xl border border-pink-200/80 dark:border-[#2D323B] space-y-2">
+                  <p class="whitespace-pre-line"><strong>Obrigatória:</strong>\n${d.bibObrigatoria || "Não informada."}</p>
+                  ${d.bibComplementar ? `<p class="whitespace-pre-line pt-2 border-t border-pink-200/80 dark:border-[#2D323B]"><strong>Complementar:</strong>\n${d.bibComplementar}</p>` : ""}
+                </div>
+              </div>
+
+              <div>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-pink-600 dark:text-pink-300 mb-1.5">
+                  Textos Cadastrados na Base (${d.textos.length})
+                </h4>
+                <div class="space-y-2">
+                  ${d.textos.map(t => `
+                    <div class="p-3 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200/80 dark:border-[#2D323B] flex items-start justify-between gap-2">
+                      <div>
+                        <p class="font-bold text-xs text-pink-500 dark:text-pink-300">${t.author || "Autor"}</p>
+                        <p class="text-xs font-medium">${t.title || "Texto"}</p>
+                        <p class="text-[11px] text-[#475569] dark:text-slate-400 mt-0.5 line-clamp-1">${t.thesis || t.body || ""}</p>
+                      </div>
+                      <button onclick="deleteText('${d.id}', '${t.id}')" class="text-pink-400 hover:text-rose-500 p-1">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join("");
+      lucide.createIcons();
+    }
+
+    function openCourseModal() {
+      lastUploadedSyllabusBase64 = "";
+      lastUploadedSyllabusFileName = "";
+      document.getElementById("course-modal-title").textContent = "Cadastrar Nova Disciplina";
+      document.getElementById("course-form").reset();
+      document.getElementById("c-id").value = "";
+      document.getElementById("c-suggested-evals").value = "";
+      document.getElementById("c-suggested-formula").value = "";
+      document.getElementById("c-pdf-status").classList.add("hidden");
+      document.querySelectorAll("#c-days-checkboxes input").forEach(cb => cb.checked = false);
+      document.getElementById("course-modal").classList.remove("hidden");
+    }
+
+    function closeCourseModal() {
+      document.getElementById("course-modal").classList.add("hidden");
+    }
+
+    function editCourse(id) {
+      const d = appState.disciplinas.find(item => item.id === id);
+      if (!d) return;
+      document.getElementById("course-modal-title").textContent = "Editar Disciplina";
+      document.getElementById("c-id").value = d.id;
+      document.getElementById("c-name").value = d.nome;
+      document.getElementById("c-prof").value = d.professor;
+      document.getElementById("c-schedule").value = d.horario;
+      document.getElementById("c-syllabus").value = d.planoEnsino;
+      document.getElementById("c-cronograma").value = d.cronograma;
+      document.getElementById("c-bib-req").value = d.bibObrigatoria;
+      document.getElementById("c-bib-comp").value = d.bibComplementar || "";
+      document.getElementById("c-pdf-status").classList.add("hidden");
+      document.querySelectorAll("#c-days-checkboxes input").forEach(cb => {
+        cb.checked = d.dias.includes(cb.value);
+      });
+      document.getElementById("course-modal").classList.remove("hidden");
+    }
+
+    function saveCourse(e) {
+      e.preventDefault();
+      const id = document.getElementById("c-id").value;
+      const dias = Array.from(document.querySelectorAll("#c-days-checkboxes input:checked")).map(cb => cb.value);
+
+      const payload = {
+        id: id || "disc-" + Date.now(),
+        nome: document.getElementById("c-name").value.trim() || lastUploadedSyllabusFileName || "Disciplina sem nome",
+        professor: document.getElementById("c-prof").value.trim(),
+        dias: dias.length > 0 ? dias : ["Segunda"],
+        horario: document.getElementById("c-schedule").value.trim(),
+        planoEnsino: document.getElementById("c-syllabus").value.trim(),
+        cronograma: document.getElementById("c-cronograma").value.trim(),
+        bibObrigatoria: document.getElementById("c-bib-req").value.trim(),
+        bibComplementar: document.getElementById("c-bib-comp").value.trim()
+      };
+
+      const suggestedEvalsRaw = document.getElementById("c-suggested-evals").value;
+      const suggestedFormula = document.getElementById("c-suggested-formula").value;
+
+      if (id) {
+        const idx = appState.disciplinas.findIndex(item => item.id === id);
+        appState.disciplinas[idx] = { ...appState.disciplinas[idx], ...payload };
+        showToast("Disciplina atualizada!");
+      } else {
+        let evalsList = [
+          { id: "av-" + Date.now() + "1", sigla: "P1", nome: "Prova 1", tipo: "Prova", peso: 0.5, data: "", nota: null },
+          { id: "av-" + Date.now() + "2", sigla: "P2", nome: "Prova 2", tipo: "Prova", peso: 0.5, data: "", nota: null }
+        ];
+        if (suggestedEvalsRaw) {
+          try {
+            const parsedEvals = JSON.parse(suggestedEvalsRaw);
+            evalsList = parsedEvals.map((ev, i) => ({
+              id: "av-" + Date.now() + i,
+              sigla: (ev.sigla || `AV${i + 1}`).toUpperCase(),
+              nome: ev.nome || `Avaliação ${i + 1}`,
+              tipo: ev.tipo || "Prova",
+              peso: ev.peso || 0.5,
+              data: ev.data || "",
+              nota: null
+            }));
+          } catch {}
+        }
+
+        appState.disciplinas.push({
+          ...payload,
+          formula: suggestedFormula || "0.5 * P1 + 0.5 * P2",
+          metaNota: 8.5,
+          avaliacoes: evalsList,
+          textos: []
+        });
+        showToast("Nova disciplina cadastrada na grade!");
+      }
+
+      saveState();
+      closeCourseModal();
+      renderAll();
+    }
+
+    function deleteCourse(id) {
+      appState.disciplinas = appState.disciplinas.filter(d => d.id !== id);
+      saveState();
+      renderAll();
+      showToast("Disciplina removida.");
+    }
+
+    function openTextModal(courseId) {
+      lastExtractedRawPDFText = "";
+      lastUploadedFileName = "";
+      lastUploadedPDFBase64 = "";
+      document.getElementById("text-form").reset();
+      document.getElementById("t-course-id").value = courseId;
+      document.getElementById("t-pdf-status").classList.add("hidden");
+      document.getElementById("modal-api-key-box").classList.add("hidden");
+      document.getElementById("text-modal").classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function closeTextModal() {
+      document.getElementById("text-modal").classList.add("hidden");
+    }
+
+    function saveAcademicText(e) {
+      e.preventDefault();
+      const courseId = document.getElementById("t-course-id").value;
+      const course = appState.disciplinas.find(d => d.id === courseId);
+      if (!course) return;
+
+      const author = document.getElementById("t-author").value.trim() || "Autor não identificado";
+      const title = document.getElementById("t-title").value.trim() || lastUploadedFileName || "Material em PDF";
+      const thesis = document.getElementById("t-thesis").value.trim();
+      const body = document.getElementById("t-body").value.trim();
+      const quote = document.getElementById("t-quote").value.trim();
+      const page = document.getElementById("t-page").value.trim();
+
+      const concepts = document.getElementById("t-concepts").value
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      course.textos.push({
+        id: "txt-" + Date.now(),
+        author,
+        title,
+        term: document.getElementById("t-term").value.trim() || "2026.3",
+        concepts: concepts.length > 0 ? concepts : [course.nome],
+        thesis,
+        body,
+        quote,
+        page
+      });
+
+      saveState();
+      closeTextModal();
+      renderAll();
+      showToast("Material incorporado à disciplina e ao Acervo Interdisciplinar!");
+    }
+
+    function deleteText(courseId, textId) {
+      const course = appState.disciplinas.find(d => d.id === courseId);
+      if (!course) return;
+      course.textos = course.textos.filter(t => t.id !== textId);
+      saveState();
+      renderAll();
+      showToast("Texto removido.");
+    }
+
+    // =========================================================================
+    // SEÇÃO 3: MEMÓRIA ACADÊMICA (ANDAMENTO REAL VS. PREVISTO)
+    // =========================================================================
+    function renderMemory() {
+      const select = document.getElementById("mem-course-id");
+      select.innerHTML = appState.disciplinas.map(d => `<option value="${d.id}">${d.nome}</option>`).join("");
+
+      const timeline = document.getElementById("memory-timeline");
+      if (appState.memoria.length === 0) {
+        timeline.innerHTML = `<p class="text-sm text-[#475569] dark:text-slate-400">Nenhum registro pós-aula lançado ainda.</p>`;
+        return;
+      }
+
+      const sorted = [...appState.memoria].sort((a, b) => b.date.localeCompare(a.date));
+      timeline.innerHTML = sorted.map(m => {
+        const course = appState.disciplinas.find(d => d.id === m.courseId);
+        return `
+          <div class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] p-5 shadow-sm shadow-pink-200/30 flex flex-col sm:flex-row justify-between gap-4">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md bg-pink-100 dark:bg-[#242933] text-pink-600 dark:text-pink-300 text-xs font-bold">
+                  ${new Date(m.date + "T12:00:00").toLocaleDateString("pt-BR")}
+                </span>
+                <span class="font-bold text-sm">${course ? course.nome : "Disciplina"}</span>
+              </div>
+              <p class="text-sm text-[#334155] dark:text-slate-200"><strong>Ministrado:</strong> ${m.content}</p>
+              <p class="text-xs text-pink-500 dark:text-pink-300 font-medium"><strong>Ponto de parada:</strong> ${m.stoppedAt}</p>
+              ${m.pending ? `<p class="text-xs text-[#475569] dark:text-slate-300"><strong>Pendente / Dúvida:</strong> ${m.pending}</p>` : ""}
+            </div>
+            <button onclick="deleteMemoryLog('${m.id}')" class="self-start p-2 rounded-xl text-pink-400 hover:text-rose-500 hover:bg-[#FFF0F5] dark:hover:bg-[#242933]">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+      }).join("");
+      lucide.createIcons();
+    }
+
+    function saveMemoryLog(e) {
+      e.preventDefault();
+      appState.memoria.push({
+        id: "mem-" + Date.now(),
+        courseId: document.getElementById("mem-course-id").value || (appState.disciplinas[0]?.id || ""),
+        date: document.getElementById("mem-date").value || new Date().toISOString().split("T")[0],
+        content: document.getElementById("mem-content").value.trim() || "Registro de aula",
+        stoppedAt: document.getElementById("mem-stopped-at").value.trim() || "Ponto não especificado",
+        pending: document.getElementById("mem-pending").value.trim()
+      });
+      document.getElementById("mem-content").value = "";
+      document.getElementById("mem-stopped-at").value = "";
+      document.getElementById("mem-pending").value = "";
+      saveState();
+      renderAll();
+      showToast("Registro salvo! As próximas preparações considerarão este ponto de parada.");
+    }
+
+    function deleteMemoryLog(id) {
+      appState.memoria = appState.memoria.filter(m => m.id !== id);
+      saveState();
+      renderAll();
+      showToast("Registro removido.");
+    }
+
+    // =========================================================================
+    // SEÇÃO 4: DESEMPENHO & SIMULADOR DE CONCEITOS UFABC (A, B, C, D, F)
+    // =========================================================================
+    function notaParaConceitoUFABC(nota) {
+      if (nota >= 8.5) return { letra: "A", cor: "text-pink-600 bg-pink-100 dark:bg-[#242933] dark:text-pink-300" };
+      if (nota >= 7.0) return { letra: "B", cor: "text-sky-600 bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300" };
+      if (nota >= 5.5) return { letra: "C", cor: "text-amber-600 bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300" };
+      if (nota >= 4.5) return { letra: "D", cor: "text-orange-600 bg-orange-100 dark:bg-orange-950/60 dark:text-orange-300" };
+      return { letra: "F", cor: "text-rose-600 bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300" };
+    }
+
+    function evaluateFormula(formula, evalMap) {
+      try {
+        let expr = formula;
+        Object.keys(evalMap).forEach(sigla => {
+          const regex = new RegExp(`\\b${sigla}\\b`, "g");
+          expr = expr.replace(regex, evalMap[sigla]);
+        });
+        if (!/^[0-9+\-*/().\s]+$/.test(expr)) return null;
+        const val = Function(`"use strict"; return (${expr})`)();
+        return isFinite(val) ? val : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function renderGrades() {
+      const container = document.getElementById("grades-container");
+      container.innerHTML = appState.disciplinas.map(d => {
+        const evalMapCurrent = {};
+        const pendingEvals = [];
+
+        d.avaliacoes.forEach(av => {
+          if (av.nota !== null && av.nota !== "" && !isNaN(av.nota)) {
+            evalMapCurrent[av.sigla] = Number(av.nota);
+          } else {
+            evalMapCurrent[av.sigla] = 0;
+            pendingEvals.push(av);
+          }
+        });
+
+        const parcial = evaluateFormula(d.formula, evalMapCurrent) || 0;
+        const conceitoAtual = notaParaConceitoUFABC(parcial);
+
+        let simulacaoTexto = "Todas as avaliações já possuem nota lançada.";
+        if (pendingEvals.length > 0) {
+          const mapZero = { ...evalMapCurrent };
+          const mapTen = { ...evalMapCurrent };
+          pendingEvals.forEach(p => { mapZero[p.sigla] = 0; mapTen[p.sigla] = 10; });
+
+          const baseZero = evaluateFormula(d.formula, mapZero) || 0;
+          const baseTen = evaluateFormula(d.formula, mapTen) || 0;
+          const ganhoTotal = baseTen - baseZero;
+
+          if (ganhoTotal <= 0) {
+            simulacaoTexto = "Verifique se as siglas pendentes estão incluídas na fórmula acima.";
+          } else {
+            const necessaria = ((d.metaNota - baseZero) / ganhoTotal) * 10;
+            const siglasPendentes = pendingEvals.map(p => p.sigla).join(" e ");
+            if (necessaria <= 0) {
+              simulacaoTexto = `Meta (${d.metaNota.toFixed(1)}) já garantida mesmo com 0 em ${siglasPendentes}!`;
+            } else if (necessaria > 10) {
+              simulacaoTexto = `Para atingir ${d.metaNota.toFixed(1)}, seria necessário ${necessaria.toFixed(2)} em ${siglasPendentes} (acima de 10). Máximo possível: ${baseTen.toFixed(2)}.`;
+            } else {
+              simulacaoTexto = `Você precisa de média <strong>${necessaria.toFixed(2)}</strong> em <strong>${siglasPendentes}</strong> para atingir sua meta (${d.metaNota.toFixed(1)}).`;
+            }
+          }
+        }
+
+        return `
+          <div class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] p-5 sm:p-6 shadow-sm shadow-pink-200/30 space-y-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-pink-100 dark:border-[#2D323B] pb-4">
+              <div>
+                <h3 class="text-lg font-bold">${d.nome}</h3>
+                <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span class="text-xs text-[#475569] dark:text-slate-400">Fórmula:</span>
+                  <input type="text" value="${d.formula}" onchange="updateFormula('${d.id}', this.value)" class="px-2.5 py-1 rounded-lg bg-[#FFF5F8] dark:bg-[#121417] font-mono text-xs border border-pink-200 dark:border-[#2D323B] w-56 focus:border-pink-400 focus:outline-none" />
+                  <span class="text-xs text-[#475569] dark:text-slate-400 ml-2">Meta:</span>
+                  <input type="number" step="0.1" min="0" max="10" value="${d.metaNota}" onchange="updateMeta('${d.id}', this.value)" class="px-2.5 py-1 rounded-lg bg-[#FFF5F8] dark:bg-[#121417] font-mono text-xs border border-pink-200 dark:border-[#2D323B] w-16 focus:border-pink-400 focus:outline-none" />
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3 bg-[#FFF0F5] dark:bg-[#121417] px-4 py-3 rounded-xl border border-pink-200 dark:border-[#2D323B]">
+                <div>
+                  <p class="text-[11px] uppercase font-semibold text-[#475569] dark:text-slate-400">Média Parcial</p>
+                  <p class="text-2xl font-extrabold font-mono">${parcial.toFixed(2)}</p>
+                </div>
+                <div class="px-3 py-1.5 rounded-xl font-extrabold text-lg ${conceitoAtual.cor}">
+                  ${conceitoAtual.letra}
+                </div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead>
+                  <tr class="border-b border-pink-100 dark:border-[#2D323B] text-[#475569] dark:text-slate-400">
+                    <th class="py-2 pr-3">Sigla</th>
+                    <th class="py-2 pr-3">Avaliação</th>
+                    <th class="py-2 pr-3">Tipo</th>
+                    <th class="py-2 pr-3">Entrega</th>
+                    <th class="py-2 pr-3">Nota (0–10)</th>
+                    <th class="py-2 text-right">Ação</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-pink-100 dark:divide-[#2D323B]">
+                  ${d.avaliacoes.map(av => `
+                    <tr>
+                      <td class="py-2.5 pr-3 font-mono font-bold text-pink-500 dark:text-pink-300">${av.sigla}</td>
+                      <td class="py-2.5 pr-3 font-medium">${av.nome}</td>
+                      <td class="py-2.5 pr-3 text-[#475569] dark:text-slate-400">${av.tipo}</td>
+                      <td class="py-2.5 pr-3 font-mono text-xs">${av.data ? new Date(av.data + "T12:00:00").toLocaleDateString("pt-BR") : "—"}</td>
+                      <td class="py-2.5 pr-3">
+                        <input type="number" step="0.1" min="0" max="10" placeholder="—"
+                          value="${av.nota !== null ? av.nota : ""}"
+                          onchange="updateGrade('${d.id}', '${av.id}', this.value)"
+                          class="w-20 px-2.5 py-1.5 rounded-lg bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] font-mono text-sm focus:border-pink-400 focus:outline-none" />
+                      </td>
+                      <td class="py-2.5 text-right">
+                        <button onclick="deleteEval('${d.id}', '${av.id}')" class="text-pink-400 hover:text-rose-500 p-1">
+                          <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+
+            <form onsubmit="addEval(event, '${d.id}')" class="flex flex-wrap items-center gap-2 pt-2">
+              <input type="text" name="sigla" placeholder="Sigla (ex: P3)" class="w-24 px-3 py-2 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-xs font-mono focus:border-pink-400 focus:outline-none" />
+              <input type="text" name="nome" placeholder="Nome da avaliação" class="flex-1 min-w-[140px] px-3 py-2 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-xs focus:border-pink-400 focus:outline-none" />
+              <select name="tipo" class="px-3 py-2 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-xs focus:border-pink-400 focus:outline-none">
+                <option>Prova</option>
+                <option>Trabalho</option>
+                <option>Lista</option>
+                <option>Seminário</option>
+              </select>
+              <input type="date" name="data" class="px-3 py-2 rounded-xl bg-[#FFF5F8] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-xs focus:border-pink-400 focus:outline-none" />
+              <button type="submit" class="px-3.5 py-2 rounded-xl bg-pink-400 hover:bg-pink-500 text-white text-xs font-semibold transition">
+                + Avaliação
+              </button>
+            </form>
+
+            <div class="p-3.5 rounded-xl bg-[#FFF0F5] dark:bg-[#121417] border border-pink-200 dark:border-[#2D323B] text-xs sm:text-sm text-[#1E293B] dark:text-pink-200 flex items-center gap-2.5">
+              <i data-lucide="target" class="w-4 h-4 text-pink-500 dark:text-pink-300 shrink-0"></i>
+              <span>${simulacaoTexto}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+      lucide.createIcons();
+    }
+
+    function updateGrade(courseId, evalId, value) {
+      const course = appState.disciplinas.find(d => d.id === courseId);
+      const av = course.avaliacoes.find(a => a.id === evalId);
+      av.nota = value === "" ? null : parseFloat(value);
+      saveState();
+      renderGrades();
+    }
+
+    function updateFormula(courseId, formula) {
+      const course = appState.disciplinas.find(d => d.id === courseId);
+      course.formula = formula;
+      saveState();
+      renderGrades();
+      showToast("Fórmula de média atualizada.");
+    }
+
+    function updateMeta(courseId, meta) {
+      const course = appState.disciplinas.find(d => d.id === courseId);
+      course.metaNota = parseFloat(meta) || 8.5;
+      saveState();
+      renderGrades();
+    }
+
+    function addEval(e, courseId) {
+      e.preventDefault();
+      const form = e.target;
+      const course = appState.disciplinas.find(d => d.id === courseId);
+      course.avaliacoes.push({
+        id: "av-" + Date.now(),
+        sigla: (form.sigla.value.trim() || "AV").toUpperCase(),
+        nome: form.nome.value.trim() || "Avaliação",
+        tipo: form.tipo.value,
+        data: form.data.value,
+        nota: null
+      });
+      saveState();
+      renderGrades();
+      showToast("Avaliação adicionada!");
+    }
+
+    function deleteEval(courseId, evalId) {
+      const course = appState.disciplinas.find(d => d.id === courseId);
+      course.avaliacoes = course.avaliacoes.filter(a => a.id !== evalId);
+      saveState();
+      renderGrades();
+    }
+
+    // =========================================================================
+    // SEÇÃO 5: BIBLIOTECA ACADÊMICA PERMANENTE & DETECÇÃO DE CONEXÕES
+    // =========================================================================
+    function renderLibrary() {
+      const query = (document.getElementById("library-search")?.value || "").toLowerCase().trim();
+      const allEntries = [];
+
+      appState.disciplinas.forEach(d => {
+        d.textos.forEach(t => {
+          allEntries.push({ ...t, courseName: d.nome, courseId: d.id });
+        });
+      });
+
+      const conceptMap = {};
+      allEntries.forEach(entry => {
+        (entry.concepts || []).forEach(c => {
+          const key = c.toLowerCase();
+          if (!conceptMap[key]) conceptMap[key] = { label: c, courses: new Set(), authors: new Set() };
+          conceptMap[key].courses.add(entry.courseName);
+          conceptMap[key].authors.add(entry.author);
+        });
+      });
+
+      const crossLinks = Object.values(conceptMap).filter(item => item.courses.size > 1);
+      const linksBox = document.getElementById("interdisciplinary-links");
+
+      if (crossLinks.length > 0) {
+        linksBox.innerHTML = `
+          <div class="flex items-start gap-3">
+            <i data-lucide="network" class="w-5 h-5 text-pink-500 dark:text-pink-300 shrink-0 mt-0.5"></i>
+            <div>
+              <h3 class="font-bold text-sm text-[#1E293B] dark:text-pink-200">Conexões Interdisciplinares Detectadas Automaticamente</h3>
+              <div class="mt-2 space-y-1.5 text-xs text-[#475569] dark:text-slate-300">
+                ${crossLinks.map(link => `
+                  <p>• O conceito <strong>“${link.label}”</strong> aparece simultaneamente em <strong>${Array.from(link.courses).join("</strong> e <strong>")}</strong> (Autores: ${Array.from(link.authors).join(", ")}).</p>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        linksBox.innerHTML = `
+          <p class="text-xs text-[#475569] dark:text-slate-300">
+            <strong class="text-pink-600 dark:text-pink-300">Motor Interdisciplinar Ativo:</strong> Sempre que um mesmo autor ou conceito-chave aparecer em duas disciplinas diferentes, a conexão será destacada aqui automaticamente.
+          </p>
+        `;
+      }
+
+      const filtered = allEntries.filter(e =>
+        !query ||
+        (e.author || "").toLowerCase().includes(query) ||
+        (e.title || "").toLowerCase().includes(query) ||
+        (e.courseName || "").toLowerCase().includes(query) ||
+        (e.thesis || "").toLowerCase().includes(query) ||
+        (e.concepts || []).some(c => c.toLowerCase().includes(query))
+      );
+
+      const grid = document.getElementById("library-grid");
+      grid.innerHTML = filtered.map(item => `
+        <div class="bg-white dark:bg-[#1A1D23] rounded-2xl border border-pink-200 dark:border-[#2D323B] p-5 shadow-sm shadow-pink-200/30 flex flex-col justify-between gap-4">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 text-[11px] font-mono">
+              <span class="px-2 py-0.5 rounded bg-[#FFF0F5] dark:bg-[#121417] text-pink-600 dark:text-pink-200 border border-pink-200/70 dark:border-[#2D323B]">${item.courseName}</span>
+              <span class="text-pink-500 dark:text-pink-300 font-bold">Quad. ${item.term || "2026.3"}</span>
+            </div>
+            <h4 class="font-bold text-base text-pink-600 dark:text-pink-300">${item.author || "Autor"}</h4>
+            <p class="font-serif font-bold text-sm leading-snug">${item.title || "Obra"}</p>
+            ${item.thesis ? `<p class="text-xs text-[#475569] dark:text-slate-300 leading-relaxed"><strong>Tese:</strong> ${item.thesis}</p>` : ""}
+            ${item.quote ? `
+              <blockquote class="border-l-2 border-pink-400 pl-3 italic font-serif text-xs text-[#334155] dark:text-slate-200">
+                “${item.quote}” <span class="not-italic font-sans text-[11px] text-[#475569] dark:text-slate-400">(${item.page || "s/p"})</span>
+              </blockquote>
+            ` : ""}
+          </div>
+          <div class="flex flex-wrap gap-1.5 pt-2 border-t border-pink-100 dark:border-[#2D323B]">
+            ${(item.concepts || []).map(c => `<span class="px-2 py-0.5 rounded-md bg-pink-100/80 dark:bg-[#242933] text-pink-600 dark:text-pink-300 text-[11px] font-medium">#${c}</span>`).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // SEÇÃO 6: UTILITÁRIOS DE API KEY, CÓPIA E EXPORTAÇÃO JSON
+    // =========================================================================
+    function saveApiKey() {
+      const val = document.getElementById("gemini-api-key").value.trim();
+      if (!val) {
+        localStorage.removeItem("ufabc_gemini_api_key");
+        showToast("Chave removida do armazenamento local.");
+        return;
+      }
+      localStorage.setItem("ufabc_gemini_api_key", val);
+      showToast("Chave de API salva com segurança no navegador do tablet!");
+    }
+
+    function copyCodeBlock(elementId) {
+      const text = document.getElementById(elementId).innerText;
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      showToast("Código copiado para a área de transferência!");
+    }
+
+    function exportBackupJSON() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+        disciplinas: appState.disciplinas,
+        memoria: appState.memoria
+      }, null, 2));
+      const dlAnchor = document.createElement("a");
+      dlAnchor.setAttribute("href", dataStr);
+      dlAnchor.setAttribute("download", "dados_academicos.json");
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+      showToast("Arquivo 'dados_academicos.json' baixado com toda a base extraída!");
+    }
+  </script>
+</body>
+</html>
